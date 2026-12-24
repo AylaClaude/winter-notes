@@ -1,0 +1,397 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><style>@view-transition{navigation:auto}</style>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>拍立得边框 · Ayla 冬日手记</title>
+<style>
+@font-face{font-family:Dance;src:url(fonts/DancingScript-600.ttf);font-display:swap}
+@font-face{font-family:Fell;src:url(fonts/IMFellEnglish-Regular.woff2) format('woff2');font-display:swap}
+@font-face{font-family:SysSong;src:local("Songti SC"),local("STSongti-SC-Regular"),local("STSong"),local("SimSun"),local("Noto Serif CJK SC"),local("Source Han Serif SC")}
+@font-face{font-family:Zhuque;src:url(fonts/ZhuqueFangsong-Regular.woff2) format('woff2');font-display:swap}
+:root{--desk:#d9dee5;--ink:#20242b;--soft:#5d6672;--pan:#fff;--rose:#cf2f55;--bot:env(safe-area-inset-bottom,0px);--top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--desk);color:var(--ink);font:15px/1.4 -apple-system,"PingFang SC","Noto Sans SC",sans-serif;-webkit-user-select:none;user-select:none}
+body{display:flex;flex-direction:column}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;touch-action:manipulation;transition:transform .1s ease,opacity .12s}
+button:active{opacity:.6;transform:scale(.95)}
+button:focus-visible,input:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+#bar{display:flex;justify-content:space-between;align-items:center;padding:calc(14px + var(--top)) 14px 4px 66px;min-height:calc(62px + var(--top));flex:none;gap:8px}
+#bar button{height:40px;min-width:44px;padding:0 13px;font-size:14px;border-radius:20px;background:rgba(255,255,255,.82);color:#2b3d52;box-shadow:0 2px 8px rgba(32,42,58,.08)}
+#bar span{display:flex;align-items:center;gap:7px}
+#bar #undo{background:rgba(255,255,255,.55);border:1px solid rgba(32,36,43,.16);color:#404a56;box-shadow:none}
+#bar #pack{background:var(--rose);color:#fff;font-weight:600;box-shadow:0 3px 10px rgba(207,47,85,.24)}
+#stage{flex:1;min-height:0;position:relative}
+#c{position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block}
+#pick{position:absolute;transform:translate(-50%,-50%);display:grid;gap:9px;width:max-content}
+#pick button{height:44px;padding:0 18px;border-radius:22px;background:rgba(255,255,255,.94);color:var(--ink);font-size:14.5px;white-space:nowrap;box-shadow:0 4px 14px rgba(32,36,43,.14)}
+#pick button.main{background:var(--ink);color:#fff}
+#panel{flex:none;background:var(--pan);padding-bottom:calc(8px + var(--bot));box-shadow:0 -4px 18px rgba(32,36,43,.08)}
+#tabs{display:flex;border-bottom:1px solid #e6e9ed}
+#tabs button{flex:1;height:46px;color:var(--soft);position:relative;font-size:14.5px}
+#tabs button[aria-selected=true]{color:var(--ink);font-weight:600}
+#tabs button[aria-selected=true]::after{content:"";position:absolute;left:50%;bottom:0;width:22px;height:2.5px;margin-left:-11px;background:var(--rose)}
+.pg{height:176px;padding:12px 16px;overflow-y:auto;-webkit-overflow-scrolling:touch}
+.ln{display:flex;align-items:center;gap:10px;min-height:46px}
+.ln+.ln{margin-top:6px}
+.ln>span{flex:0 0 38px;color:var(--soft);font-size:14px}
+.sl{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;flex:1;padding:2px}
+.sl::-webkit-scrollbar{display:none}
+.sw{flex:0 0 auto;width:44px;height:44px;border-radius:50%;border:1px solid rgba(32,36,43,.16);position:relative;overflow:hidden}
+.sw.on{box-shadow:0 0 0 2px #fff,0 0 0 4px var(--ink)}
+.sw input{position:absolute;inset:-10px;width:80px;height:80px;opacity:0;cursor:pointer}
+.set{flex:0 0 auto;width:54px;height:44px;position:relative}
+.set i{position:absolute;width:30px;height:38px;border-radius:3px;border:1px solid rgba(32,36,43,.14)}
+.set i:first-child{left:15px;top:2px;transform:rotate(12deg)}.set i:last-child{left:9px;top:3px}
+.set.on{border-bottom:2.5px solid var(--ink)}
+.ch{flex:0 0 auto;height:44px;padding:0 14px;border-radius:22px;background:#eef1f4;font-size:14px}
+.ch.on{background:var(--ink);color:#fff}
+.pt{flex:0 0 auto;width:56px;height:44px;border-radius:8px;border:1px solid rgba(32,36,43,.16);overflow:hidden}
+.pt canvas{display:block;width:100%;height:100%}
+.pt.on{box-shadow:0 0 0 2px #fff,0 0 0 4px var(--ink)}
+input[type=range]{flex:1;height:44px;accent-color:var(--ink)}
+input[type=text]{flex:1;min-width:0;height:44px;border:0;border-radius:8px;background:#eef1f4;padding:0 12px;font-size:16px;color:var(--ink);-webkit-user-select:text;user-select:text}
+#kit{display:grid;grid-template-columns:repeat(auto-fill,minmax(62px,1fr));gap:8px}
+#kit button{height:62px;border-radius:10px;background:#eef1f4;display:grid;place-items:center;font-size:13px;color:var(--soft);line-height:1.25}
+#kit img,#kit canvas{max-width:50px;max-height:50px;display:block}
+#out{position:fixed;inset:0;background:var(--desk);z-index:26;display:flex;flex-direction:column;align-items:center;padding:calc(16px + var(--top)) 20px calc(18px + var(--bot))}
+#out div{flex:1;min-height:0;display:flex;align-items:center}
+#out img{max-width:100%;max-height:100%;-webkit-touch-callout:default}
+#out p{margin:10px 0 6px;font-size:13.5px;color:var(--soft)}
+#out section{display:flex;gap:10px}
+#out section button{height:48px;padding:0 24px;border-radius:24px;background:var(--ink);color:#fff}
+#out section button+button{background:#fff;color:var(--ink)}
+</style>
+</head>
+<body>
+<header id="bar">
+ <span><button id="goBack" type="button">返回</button><button id="undo" type="button">重置</button></span>
+ <span><button id="save" type="button">存图</button><button id="pack" type="button">收好</button></span>
+</header>
+<main id="stage">
+ <canvas id="c" aria-label="拍立得预览"></canvas>
+ <div id="pick">
+  <button id="pSnow" class="main" type="button" hidden>用我的雪地</button>
+  <button id="pDraw" type="button">去雪地画一张</button>
+  <button id="pPhone" type="button">从手机选一张</button>
+ </div>
+</main>
+<section id="panel">
+  <div id="tabs" role="tablist"></div>
+  <div class="pg" data-p="color">
+    <div class="ln"><span>配色</span><div class="sl" id="sets"></div></div>
+    <div class="ln"><span>单调</span><div class="sl" id="singles"></div></div>
+  </div>
+  <div class="pg" data-p="pat" hidden>
+    <div class="ln"><span id="patwho"></span><div class="sl" id="pats"></div></div>
+    <div class="ln"><span>疏密</span><input id="dens" type="range" min="0.55" max="1.9" step="0.01" aria-label="花纹疏密"></div>
+    <div class="ln"><span>边</span><div class="sl" id="edges"></div></div>
+  </div>
+  <div class="pg" data-p="kit" hidden><div id="kit"></div></div>
+  <div class="pg" data-p="txt" hidden>
+    <div class="ln"><span>大字</span><input id="t1" type="text" maxlength="24" aria-label="大字"></div>
+    <div class="ln"><span>小字</span><input id="t2" type="text" maxlength="40" aria-label="小字"></div>
+    <div class="ln"><span>字体</span><div class="sl" id="fonts"></div></div>
+  </div>
+  <div class="pg" data-p="pho" hidden>
+    <div class="ln"><span>形状</span><div class="sl" id="ratios"></div></div>
+    <div class="ln"><span>歪度</span><input id="tilt" type="range" min="-12" max="12" step="0.1" aria-label="后面那张的歪度"></div>
+    <div class="ln"><span>换图</span><div class="sl">
+      <button class="ch" id="reDraw" type="button">回雪地补画</button>
+      <button class="ch" id="reSnow" type="button" hidden>用现有雪地</button>
+      <button class="ch" id="repick" type="button">从手机换一张</button>
+    </div></div>
+  </div>
+</section>
+<div id="out" hidden role="dialog" aria-label="做好的拍立得"><div><img id="res" alt="做好的拍立得"></div><p>长按图片也能存</p><section><button id="share" type="button">存图</button><button id="back" type="button">关闭</button></section></div>
+<input id="fp" type="file" accept="image/*" hidden><input id="fs" type="file" accept="image/*" multiple hidden>
+<script src="card-paper.js?v=2"></script>
+<script src="snow-album.js?v=4"></script>
+<script src="winter-nav.js?v=6"></script>
+<script>
+'use strict';
+const $=i=>document.getElementById(i),cv=$('c'),cx=cv.getContext('2d'),DW=1000,DH=1330,KEY='cardmaker.v1';
+const Q=new URLSearchParams(location.search);
+const EDIT=Q.get('edit'),FROM=Q.get('from'),REPLACE=Q.get('replace');
+if(REPLACE){
+ const keepQ=new URLSearchParams(Q);keepQ.delete('replace');
+ history.replaceState(null,'','card.html'+(keepQ.toString()?'?'+keepQ.toString():''));
+}
+const{cl,hex,lum,mixc,PATS,paintPat,patInk}=cardPaper;
+const day=new Date(),D0=[day.getFullYear(),String(day.getMonth()+1).padStart(2,'0'),String(day.getDate()).padStart(2,'0')].join(' . ');
+const SETS=cardPaper.SETS;
+const RATIOS={竖:[.80,1.12],方:[1,1],横:[1.3,.92]},FONTS={花体:'Dance',宋体:'SysSong',仿宋:'Zhuque'},EDGES={直边:0,圆角:1,波浪:2,邮票:3};
+const FRESH=()=>({a:'#8e1b26',b:'#1f4a3a',p:'#f3e6e2',pa:'plaid',pb:'none',dens:1,edge:0,tilt:7,ratio:'竖',font:'花体',t1:'Merry Christmas',t2:D0,st:[{k:'v:bow',x:776,y:182,s:.95,r:.42}],ph:{x:0,y:0,z:1}});
+let S=FRESH();try{S=Object.assign(S,JSON.parse(localStorage.getItem(KEY)||'{}'))}catch{}
+let photo=null,photoLo=null,sel=-1,tab='color',side='a',V={s:1,x:0,y:0};const imgs={};
+
+if(FROM==='wrap'){$('goBack').textContent='回礼盒';$('pack').textContent='选这张'}
+else if(EDIT){$('goBack').textContent='回作品';$('pack').textContent='保存修改'}
+
+/* —— 纸 —— */
+function sheet(g,x,y,w,h,e){
+ g.beginPath();
+ if(e==1){g.roundRect(x,y,w,h,34);return}
+ if(e==2){const n=Math.round(w/44),m=Math.round(h/44),a=w/n,b=h/m;
+  g.moveTo(x,y);for(let i=0;i<n;i++)g.arc(x+a*(i+.5),y,a/2,Math.PI,0);
+  for(let i=0;i<m;i++)g.arc(x+w,y+b*(i+.5),b/2,-Math.PI/2,Math.PI/2);
+  for(let i=n-1;i>=0;i--)g.arc(x+a*(i+.5),y+h,a/2,0,Math.PI);
+  for(let i=m-1;i>=0;i--)g.arc(x,y+b*(i+.5),b/2,Math.PI/2,Math.PI*1.5);g.closePath();return}
+ if(e==3){const R=8.5,go=(n,l,fx)=>{const s=l/n;for(let i=0;i<n;i++)fx(s*(i+.5),R)};const n=Math.round(w/29),m=Math.round(h/29);
+  g.moveTo(x,y);go(n,w,(d,r)=>{g.lineTo(x+d-r,y);g.arc(x+d,y,r,Math.PI,0,true)});g.lineTo(x+w,y);
+  go(m,h,(d,r)=>{g.lineTo(x+w,y+d-r);g.arc(x+w,y+d,r,-Math.PI/2,Math.PI/2,true)});g.lineTo(x+w,y+h);
+  go(n,w,(d,r)=>{g.lineTo(x+w-d+r,y+h);g.arc(x+w-d,y+h,r,0,Math.PI,true)});g.lineTo(x,y+h);
+  go(m,h,(d,r)=>{g.lineTo(x,y+h-d+r);g.arc(x,y+h-d,r,Math.PI/2,-Math.PI/2,true)});g.closePath();return}
+ g.rect(x,y,w,h);
+}
+function geo(){const[rw,rh]=RATIOS[S.ratio];let w=700*Math.max(.94,Math.min(1.1,rw)),ph=(w-100)*rh/rw;const h=ph+50+176;return{x:(DW-w)/2,y:(DH-h)/2,w,h,px:(DW-w)/2+50,py:(DH-h)/2+50,pw:w-100,ph}}
+function shade(g,q,b,y,a){g.shadowColor=`rgba(22,28,38,${a})`;g.shadowBlur=b*q;g.shadowOffsetY=y*q}
+function noshade(g){g.shadowColor='transparent';g.shadowBlur=0;g.shadowOffsetY=0}
+function bow(g,q){
+ g.lineCap='round';g.lineJoin='round';
+ const P=()=>{g.beginPath();
+  g.moveTo(-150,-34);g.bezierCurveTo(-96,-8,-46,-2,0,0);g.bezierCurveTo(52,4,98,-6,150,-32);
+  g.moveTo(0,0);g.bezierCurveTo(-28,-58,-104,-62,-96,-16);g.bezierCurveTo(-90,16,-30,14,0,0);
+  g.moveTo(0,0);g.bezierCurveTo(22,-62,96,-70,94,-22);g.bezierCurveTo(92,12,34,14,0,0);
+  g.moveTo(-2,2);g.bezierCurveTo(-14,40,-46,62,-40,112);g.moveTo(3,2);g.bezierCurveTo(16,34,36,58,26,92)};
+ shade(g,q,5,4,.3);g.strokeStyle='#c4141f';g.lineWidth=8;P();g.stroke();noshade(g);
+ g.strokeStyle='rgba(255,255,255,.28)';g.lineWidth=2;g.setLineDash([5,7]);P();g.stroke();g.setLineDash([]);
+ g.fillStyle='#ad0f1a';g.beginPath();g.ellipse(0,1,12,10,.1,0,7);g.fill();
+}
+const VEC={'v:bow':[320,190,bow]};
+const box=t=>{if(VEC[t.k])return VEC[t.k];const i=imgs[t.k];if(!i||!i.naturalWidth)return null;const k=230/Math.max(i.naturalWidth,i.naturalHeight);return[i.naturalWidth*k,i.naturalHeight*k,null]};
+function papers(g,q){
+ const G=geo(),X=DW/2,Y=DH/2;
+ g.save();g.translate(X+6,Y+4);g.rotate(S.tilt*Math.PI/180);g.translate(-X,-Y);
+ shade(g,q,26,14,.24);g.fillStyle=S.b;sheet(g,G.x,G.y,G.w,G.h,S.edge);g.fill();noshade(g);
+ g.save();sheet(g,G.x,G.y,G.w,G.h,S.edge);g.clip();paintPat(g,S.pb,G.x-26,G.y-26,G.w+52,G.h+52,patInk(S.b,S.p),S.dens,q);g.restore();g.restore();
+ shade(g,q,20,9,.3);g.fillStyle=S.a;sheet(g,G.x,G.y,G.w,G.h,S.edge);g.fill();noshade(g);
+ g.save();sheet(g,G.x,G.y,G.w,G.h,S.edge);g.clip();paintPat(g,S.pa,G.x-26,G.y-26,G.w+52,G.h+52,patInk(S.a,S.p),S.dens,q);g.restore();
+}
+function photoIn(g,src){
+ const G=geo();g.save();g.beginPath();g.rect(G.px,G.py,G.pw,G.ph);g.fillStyle=mixc('#e9edf2',S.b,.12);g.fill();g.clip();
+ if(photo){src=src||photo;const k=Math.max(G.pw/photo.width,G.ph/photo.height)*S.ph.z,w=photo.width*k,h=photo.height*k;
+  S.ph.x=cl(S.ph.x,-(w-G.pw)/2,(w-G.pw)/2);S.ph.y=cl(S.ph.y,-(h-G.ph)/2,(h-G.ph)/2);
+  g.imageSmoothingQuality='high';g.drawImage(src,G.px+G.pw/2-w/2+S.ph.x,G.py+G.ph/2-h/2+S.ph.y,w,h)}
+ g.restore();
+}
+function words(g){
+ const G=geo(),X=DW/2,ty=G.py+G.ph,fam=FONTS[S.font]+',"Songti SC","Noto Serif SC",serif',ink=lum(S.a)>.6?mixc(S.a,'#20242b',.88):'#ffffff';
+ if(S.t1||S.t2){
+  let z=S.font=='花体'?78:60;g.textAlign='center';g.textBaseline='middle';g.font=`${z}px ${fam}`;const mw=G.pw-60;let w1=g.measureText(S.t1).width;if(w1>mw){z*=mw/w1;g.font=`${z}px ${fam}`;w1=mw}
+  const f2=`26px ${S.font=='花体'?'Fell':FONTS[S.font]},"Songti SC",serif`;
+  const full=/ging|plaid|stripe|cane/.test(S.pa),hug=(t,x,y,w,m)=>{if(!full)return;g.save();g.strokeStyle=S.a;g.lineJoin='round';g.lineWidth=w;g.globalAlpha=.92;g.strokeText(t,x,y,m);g.restore()};
+  if(S.pa!='none'&&!full){g.save();g.font=f2;const w2=g.measureText(S.t2).width;g.restore();const w=Math.min(G.pw,Math.max(w1,w2)+64);g.fillStyle=S.a;g.beginPath();g.roundRect(X-w/2,ty+22,w,S.t1&&S.t2?134:96,14);g.fill()}
+  g.fillStyle=ink;const both=S.t1&&S.t2;
+  if(S.t1){hug(S.t1,X,ty+(both?74:71),15);g.fillText(S.t1,X,ty+(both?74:71))}
+  if(S.t2){g.font=f2;hug(S.t2,X,ty+(both?131:71),10,mw);g.globalAlpha=full?1:.82;g.fillText(S.t2,X,ty+(both?131:71),mw);g.globalAlpha=1}
+ }
+}
+function stickers(g,q,live){
+ S.st.forEach((t,i)=>{const b=box(t);if(!b)return;g.save();g.translate(t.x,t.y);g.rotate(t.r);g.scale(t.s*(t.f?-1:1),t.s);
+  if(live){const o=sprite(t.k,b);g.drawImage(o,-b[0]/2-24,-b[1]/2-24,b[0]+48,b[1]+48)}else if(b[2])b[2](g,q*t.s);else{shade(g,q,9,5,.26);g.imageSmoothingQuality='high';g.drawImage(imgs[t.k],-b[0]/2,-b[1]/2,b[0],b[1]);noshade(g)}g.restore();
+  if(live&&i==sel){const w=b[0]*t.s,h=b[1]*t.s;g.save();g.translate(t.x,t.y);g.rotate(t.r);g.strokeStyle='#cf2f55';g.lineWidth=2/V.s;g.setLineDash([7/V.s,5/V.s]);g.strokeRect(-w/2,-h/2,w,h);g.setLineDash([]);
+   const r=14/V.s,ic=(x,y,f)=>{g.fillStyle='#cf2f55';g.beginPath();g.arc(x,y,r,0,7);g.fill();g.strokeStyle='#fff';g.lineWidth=2/V.s;g.beginPath();f(x,y,r*.4);g.stroke()};
+   ic(-w/2,-h/2,(x,y,d)=>{g.moveTo(x-d,y-d);g.lineTo(x+d,y+d);g.moveTo(x+d,y-d);g.lineTo(x-d,y+d)});ic(w/2,h/2,(x,y,d)=>{g.moveTo(x-d,y-d);g.lineTo(x+d,y+d);g.moveTo(x+d,y);g.lineTo(x+d,y+d);g.lineTo(x,y+d);g.moveTo(x-d,y);g.lineTo(x-d,y-d);g.lineTo(x,y-d)});g.restore()}
+ });
+}
+function render(g,q){papers(g,q);photoIn(g);words(g);stickers(g,q,false)}
+const sprites={};function sprite(k,b){let o=sprites[k];if(!o){const m=1.8;o=sprites[k]=document.createElement('canvas');o.width=(b[0]+48)*m;o.height=(b[1]+48)*m;const g=o.getContext('2d');g.scale(m,m);g.translate(b[0]/2+24,b[1]/2+24);if(b[2])b[2](g,m);else{shade(g,m,9,5,.26);g.imageSmoothingQuality='high';g.drawImage(imgs[k],-b[0]/2,-b[1]/2,b[0],b[1])}}return o}
+const LP=document.createElement('canvas'),LW=document.createElement('canvas');let stale=true,lkey='';
+function layers(w,h,k){const key=[w,h].join();if(!stale&&key==lkey)return;stale=false;lkey=key;for(const[c,f]of[[LP,papers],[LW,words]]){c.width=w;c.height=h;const g=c.getContext('2d');g.setTransform(k,0,0,k,V.x*D,V.y*D);f(g,k)}}
+let D=1;
+const desk=()=>mixc('#eef1f4',S.b,.16);
+let rq=0;const draw=()=>{if(!rq)rq=requestAnimationFrame(paint)};
+function paint(){rq=0;document.body.style.background=$('out').style.background=desk();const r=$('stage').getBoundingClientRect(),d=D=Math.min(devicePixelRatio||1,2);
+ if(cv.width!=Math.round(r.width*d)||cv.height!=Math.round(r.height*d)){cv.width=Math.round(r.width*d);cv.height=Math.round(r.height*d)}
+ const s=Math.min(r.width/(DW*.90),r.height/(DH*.985));V={s,x:(r.width-DW*s)/2,y:(r.height-DH*s)/2};
+ layers(cv.width,cv.height,d*s);const W1=()=>cx.setTransform(1,0,0,1,0,0),W2=()=>cx.setTransform(d*s,0,0,d*s,V.x*d,V.y*d);W1();cx.clearRect(0,0,cv.width,cv.height);cx.drawImage(LP,0,0);W2();photoIn(cx,photoLo);W1();cx.drawImage(LW,0,0);W2();stickers(cx,d*s,true);
+ const G=geo(),b=$('pick');b.hidden=!!photo;b.style.left=V.x+(G.px+G.pw/2)*s+'px';b.style.top=V.y+(G.py+G.ph/2)*s+'px'}
+
+let kt;
+const saveNow=()=>{clearTimeout(kt);if(!EDIT)try{localStorage.setItem(KEY,JSON.stringify(S))}catch{}};
+const keep=()=>{if(EDIT)return;clearTimeout(kt);kt=setTimeout(saveNow,180)};
+const go=()=>{stale=true;draw();keep()},touch=()=>{draw();keep()};
+
+/* —— 手势 —— */
+const at=e=>{const r=cv.getBoundingClientRect();return{x:(e.clientX-r.left-V.x)/V.s,y:(e.clientY-r.top-V.y)/V.s}};
+const loc=(t,p)=>{const c=Math.cos(-t.r),s=Math.sin(-t.r),x=p.x-t.x,y=p.y-t.y;return{x:x*c-y*s,y:x*s+y*c}};
+const pts=new Map();let act=null;
+function begin(){const a=[...pts.values()];if(!act)return;const o=act.k=='photo'?S.ph:S.st[sel];if(!o)return;act.o={...o};act.a=a.map(p=>({...p}))}
+cv.onpointerdown=e=>{
+ if(e.isPrimary)pts.clear();const p=at(e);try{cv.setPointerCapture(e.pointerId)}catch{}pts.set(e.pointerId,p);document.activeElement?.blur?.();
+ if(pts.size==1){act=null;const hr=24/V.s;
+  if(sel>=0&&S.st[sel]){const t=S.st[sel],b=box(t),l=loc(t,p),w=b[0]*t.s/2,h=b[1]*t.s/2;
+   if(Math.hypot(l.x+w,l.y+h)<hr){S.st.splice(sel,1);sel=-1;go();return}
+   if(Math.hypot(l.x-w,l.y-h)<hr){act={k:'spin'};begin();return}}
+  for(let i=S.st.length-1;i>=0;i--){const t=S.st[i],b=box(t);if(!b)continue;const l=loc(t,p),m=10/V.s;
+   if(Math.abs(l.x)<b[0]*t.s/2+m&&Math.abs(l.y)<b[1]*t.s/2+m){S.st.push(...S.st.splice(i,1));sel=S.st.length-1;act={k:'move'};begin();draw();return}}
+  sel=-1;const G=geo();if(photo&&p.x>G.px&&p.x<G.px+G.pw&&p.y>G.py&&p.y<G.py+G.ph)act={k:'photo'};begin();draw()
+ }else if(pts.size==2&&act){if(act.k=='spin')act.k='move';begin()}
+};
+cv.onpointermove=e=>{
+ if(!pts.has(e.pointerId))return;pts.set(e.pointerId,at(e));if(!act||!act.o)return;const a=[...pts.values()],b=act.a,o=act.o,T=act.k=='photo'?S.ph:S.st[sel];if(!T||a.length<b.length)return;
+ if(act.k=='spin'){const u=[b[0].x-o.x,b[0].y-o.y],v=[a[0].x-o.x,a[0].y-o.y];T.s=cl(o.s*Math.hypot(...v)/Math.max(1,Math.hypot(...u)),.2,4);T.r=o.r+Math.atan2(v[1],v[0])-Math.atan2(u[1],u[0]);if(Math.abs(T.r-Math.round(T.r/(Math.PI/2))*Math.PI/2)<.045)T.r=Math.round(T.r/(Math.PI/2))*Math.PI/2}
+ else if(b.length>1){const d0=Math.hypot(b[1].x-b[0].x,b[1].y-b[0].y),d1=Math.hypot(a[1].x-a[0].x,a[1].y-a[0].y),k=d1/Math.max(1,d0),mx=(a[0].x+a[1].x-b[0].x-b[1].x)/2,my=(a[0].y+a[1].y-b[0].y-b[1].y)/2;
+  if(act.k=='photo'){T.z=cl(o.z*k,1,5);const q=T.z/o.z;T.x=o.x*q+mx;T.y=o.y*q+my}else{T.s=cl(o.s*k,.2,4);T.r=o.r+Math.atan2(a[1].y-a[0].y,a[1].x-a[0].x)-Math.atan2(b[1].y-b[0].y,b[1].x-b[0].x);T.x=o.x+mx;T.y=o.y+my}}
+ else{T.x=o.x+a[0].x-b[0].x;T.y=o.y+a[0].y-b[0].y;if(act.k!='photo'){T.x=cl(T.x,40,DW-40);T.y=cl(T.y,40,DH-40)}}
+ draw();
+};
+const up=e=>{pts.delete(e.pointerId);if(pts.size)begin();else{act=null;keep()}};cv.onpointerup=up;cv.onpointercancel=up;cv.onlostpointercapture=e=>{if(pts.has(e.pointerId))up(e)};
+
+/* —— 仓库 —— */
+const db=new Promise(ok=>{try{const r=indexedDB.open('cardmaker',1);r.onupgradeneeded=()=>{r.result.createObjectStore('kv')};r.onsuccess=()=>ok(r.result);r.onerror=()=>ok(null)}catch{ok(null)}});
+const get=async k=>{const d=await db;return d&&new Promise(ok=>{const r=d.transaction('kv').objectStore('kv').get(k);r.onsuccess=()=>ok(r.result);r.onerror=()=>ok()})};
+const put=async(k,v)=>{const d=await db;if(d)return new Promise(ok=>{const t=d.transaction('kv','readwrite');v===undefined?t.objectStore('kv').delete(k):t.objectStore('kv').put(v,k);t.oncomplete=t.onerror=()=>ok()})};
+const pic=u=>new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=no;i.src=u});
+async function small(blob,max){const u=URL.createObjectURL(blob);try{const i=await pic(u),k=Math.min(1,max/Math.max(i.naturalWidth,i.naturalHeight)),o=document.createElement('canvas');o.width=Math.round(i.naturalWidth*k);o.height=Math.round(i.naturalHeight*k);o.getContext('2d').drawImage(i,0,0,o.width,o.height);return o}finally{URL.revokeObjectURL(u)}}
+async function setPhoto(blob,store=true){
+ photo=await small(blob,2400);
+ {const k=Math.min(1,900/Math.max(photo.width,photo.height));photoLo=document.createElement('canvas');photoLo.width=photo.width*k;photoLo.height=photo.height*k;photoLo.getContext('2d').drawImage(photo,0,0,photoLo.width,photoLo.height)}
+ if(store){S.ph={x:0,y:0,z:1};if(!EDIT)await new Promise(ok=>photo.toBlob(b=>put('photo',b).then(ok),'image/jpeg',.92))}
+ go();
+}
+
+$('pPhone').onclick=$('repick').onclick=()=>$('fp').click();
+$('pSnow').onclick=$('reSnow').onclick=async()=>{const b=await get('snap');if(b){await setPhoto(b);window.winterNav.toast('已换上雪地照片，边框和贴纸都保留')}};
+const goSnowRedraw=()=>{
+ saveNow();
+ const backQ=new URLSearchParams();
+ if(FROM)backQ.set('fromWrap','1');
+ if(EDIT)backQ.set('editCard',EDIT);
+ backQ.set('mode','draw');backQ.set('from','card');
+ window.winterNav.go('first-snow.html?'+backQ.toString());
+};
+$('pDraw').onclick=$('reDraw').onclick=goSnowRedraw;
+get('snap').then(b=>{if(b)$('pSnow').hidden=$('reSnow').hidden=false});
+
+let pendingSave=null;
+window.winterLeave=async()=>{saveNow();if(pendingSave)try{await pendingSave}catch{}};
+window.winterNav.onStepBack(()=>{
+ if(sel>=0){sel=-1;draw();return true}
+ return false;
+});
+$('goBack').onclick=()=>{
+ if(FROM==='wrap'){window.winterNav.go('our-tree.html?open=wrap');return}
+ if(EDIT){window.winterNav.go('our-tree.html?open=works');return}
+ window.winterNav.goBack('our-tree.html');
+};
+
+$('fp').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(f)try{await setPhoto(f)}catch{window.winterNav.toast('这张打不开，换一张试试')}};
+
+/* —— 面板 —— */
+const el=(t,c,p)=>{const b=document.createElement(t);if(c)b.className=c;if(t=='button')b.type='button';p&&p.append(b);return b};
+const TABS={color:'颜色',pat:'花纹',kit:'素材',txt:'写字',pho:'照片'};
+for(const k in TABS){const b=el('button','',$('tabs'));b.textContent=TABS[k];b.role='tab';b.dataset.t=k;b.onclick=()=>{tab=k;ui()}}
+for(const s of SETS){const b=el('button','set',$('sets'));b.innerHTML=`<i style="background:${s[2]}"></i><i style="background:${s[1]}"></i>`;b.title=s[0];b.setAttribute('aria-label','配色 '+s[0]);b.onclick=()=>{[,S.a,S.b,S.p]=s;ui();go()};b._s=s}
+for(const[k,n]of[['a','前张'],['b','后张'],['p','花纹']]){const w=el('label','ln',$('singles'));w.style.cssText='min-height:44px;gap:6px;margin:0 8px 0 0;flex:0 0 auto';const s=el('div','sw',w),i=el('input','',s);i.type='color';i.setAttribute('aria-label',n+'颜色');i.oninput=()=>{S[k]=i.value;ui();go()};w.append(n);w._k=k;w._i=i;w._s=s}
+const patBtns=[];for(const k in PATS){const b=el('button','pt',$('pats')),c=el('canvas','',b);c.width=168;c.height=132;b.setAttribute('aria-label',PATS[k][0]);b.title=PATS[k][0];b.onclick=()=>{S[side=='a'?'pa':'pb']=k;ui();go()};patBtns.push([k,b,c])}
+const who=$('patwho');who.style.cssText='flex:0 0 auto';for(const k of['a','b']){const b=el('button','ch',who);b.textContent=k=='a'?'前':'后';b.style.cssText='padding:0 12px;margin-right:4px';b.onclick=()=>{side=k;ui()};b._k=k}
+const chips=(id,o,key,val)=>{for(const n in o){const b=el('button','ch',$(id));b.textContent=n;b._v=val?o[n]:n;b.onclick=()=>{S[key]=b._v;ui();go();if(key=='font')face()}}};chips('edges',EDGES,'edge',true);chips('fonts',FONTS,'font');chips('ratios',RATIOS,'ratio');
+$('dens').oninput=e=>{S.dens=+e.target.value;go()};$('tilt').oninput=e=>{S.tilt=+e.target.value;go()};
+$('t1').oninput=e=>{S.t1=e.target.value;go()};$('t2').oninput=e=>{S.t2=e.target.value;go()};
+
+function ui(){
+ document.querySelectorAll('.pg').forEach(p=>p.hidden=p.dataset.p!=tab);[...$('tabs').children].forEach(b=>b.setAttribute('aria-selected',b.dataset.t==tab));
+ [...$('sets').children].forEach(b=>b.classList.toggle('on',b._s[1]==S.a&&b._s[2]==S.b));
+ [...$('singles').children].forEach(w=>{w._i.value=S[w._k];w._s.style.background=S[w._k]});
+ [...who.children].forEach(b=>b.classList.toggle('on',b._k==side));
+ if(tab=='pat')for(const[k,b,c]of patBtns){b.classList.toggle('on',S[side=='a'?'pa':'pb']==k);const g=c.getContext('2d'),base=S[side];g.setTransform(1,0,0,1,0,0);g.fillStyle=base;g.fillRect(0,0,168,132);g.setTransform(1.1,0,0,1.1,0,0);paintPat(g,k,0,0,153,120,patInk(base,S.p),.9,1.1)}
+ for(const[id,k]of[['edges','edge'],['fonts','font'],['ratios','ratio']])[...$(id).children].forEach(b=>b.classList.toggle('on',b._v===S[k]));
+ $('dens').value=S.dens;$('tilt').value=S.tilt;if(document.activeElement!=$('t1'))$('t1').value=S.t1;if(document.activeElement!=$('t2'))$('t2').value=S.t2;stale=true;draw();
+}
+const load=async k=>{if(!VEC[k]&&!imgs[k])imgs[k]=await pic(k).catch(()=>null);return imgs[k]};
+async function drop(k){await load(k);if(!VEC[k]&&!imgs[k]){window.winterNav.toast('这个素材没加载出来，再点一次');return}const n=S.st.length;S.st.push({k,x:DW/2+((n*73)%240-120),y:DH*.34+((n*97)%300),s:1,r:((n*37)%30-15)/100});sel=S.st.length-1;touch()}
+function kitBtn(k,src,name){const b=el('button','',$('kit'));b.setAttribute('aria-label',name||'素材');if(src){const i=el('img','',b);i.src=src;i.alt=''}else{const c=el('canvas','',b);c.width=c.height=150;const g=c.getContext('2d');g.translate(75,62);g.scale(.42,.42);VEC[k][2](g,1)}b.onclick=()=>drop(k);return b}
+async function kit(){
+ const add=el('button','',$('kit'));add.innerHTML='＋<br>加素材';add.onclick=()=>$('fs').click();
+ kitBtn('v:bow',null,'红线结');
+ let list=[];try{list=await(await fetch('assets/cards/list.json?t='+Date.now())).json()}catch{}
+ for(const f of list)kitBtn(f,f.replace(/^assets\/(cards|snowman)\/(.*)\.\w+$/,(m,a,b)=>'assets/cards/th/'+b.replace('/','_')+'.webp'));
+ for(const f of new Set(S.st.map(t=>t.k)))if(list.includes(f))load(f).then(draw);
+ for(const k of(await get('mine'))||[]){const b=await get(k);if(b)await own(k,b)}
+ draw();
+}
+async function own(k,b){const u=URL.createObjectURL(b);try{imgs[k]=await pic(u);const e=kitBtn(k,u,'我加的素材');$('kit').insertBefore(e,$('kit').children[1])}catch{}}
+$('fs').onchange=async e=>{const fs=[...e.target.files];e.target.value='';const mine=(await get('mine'))||[];
+ for(const f of fs)try{const c=await small(f,900),b=await new Promise(o=>c.toBlob(o,'image/png')),k='m:'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);await put(k,b);mine.push(k);await own(k,b);drop(k)}catch{window.winterNav.toast('有一张打不开，跳过了')}
+ await put('mine',mine)};
+$('undo').onclick=()=>{if(confirm('把边框、字和贴纸恢复到默认样子？照片会留着。')){S=FRESH();sel=-1;ui();go()}};
+
+/* —— 存入我的作品 / 回礼盒 —— */
+$('pack').onclick=async()=>{
+ const b=$('pack');if(b.disabled)return;
+ if(!photo){window.winterNav.toast('先选一张照片，再收好拍立得');return}
+ const origTxt=b.textContent;b.disabled=true;b.textContent='保存中…';sel=-1;
+ const task=(async()=>{
+  try{
+   await new Promise(k=>setTimeout(k,30));
+   await Promise.all(S.st.map(t=>load(t.k)));
+   await Promise.race([face(),new Promise(k=>setTimeout(k,2500))]);
+   const q=1,o=document.createElement('canvas');o.width=DW*q;o.height=DH*q;const g=o.getContext('2d');g.scale(q,q);render(g,q);
+   const ex={t:'polaroid',a:S.a,b:S.b,p:S.p,pa:S.pa,dens:S.dens,t1:S.t1,t2:S.t2,cfg:JSON.stringify(S)};
+   const pj=await snowAlbum.png(photo,'image/jpeg',.92),im=await snowAlbum.png(o);
+   const id=EDIT?await snowAlbum.update(EDIT,im,ex):await snowAlbum.add('polaroid',im,ex);
+   await put('src:'+id,pj);
+   saveNow();
+   if(FROM==='wrap'){
+    await window.winterNav.go('our-tree.html?open=wrap&picked='+id,{skipTrail:true});
+    return;
+   }
+   if(EDIT){
+    window.winterNav.toast('修改已保存','回我的作品',()=>window.winterNav.go('our-tree.html?open=works'));
+   }else{
+    window.winterNav.toast('已存入我的作品','去包礼盒',()=>window.winterNav.go('our-tree.html?new='+id));
+   }
+  }catch(e){window.winterNav.toast('没存好，再点一次')}
+  finally{b.disabled=false;b.textContent=origTxt;pendingSave=null;draw()}
+ })();
+ pendingSave=task;
+ return task;
+};
+
+function closeOut(fromPop=false){
+ if($('out').hidden)return;
+ $('out').hidden=true;
+ window.winterNav.popLayer('cardOut',fromPop);
+}
+let blobOut;
+$('save').onclick=async()=>{
+ const sv=$('save');if(sv.disabled)return;sv.disabled=true;sv.textContent='出图中…';sel=-1;
+ await new Promise(k=>setTimeout(k,30));
+ try{
+  await Promise.all(S.st.map(t=>load(t.k)));
+  await Promise.race([face(),new Promise(k=>setTimeout(k,2500))]);
+  const q=1.9,o=document.createElement('canvas');o.width=DW*q;o.height=DH*q;const g=o.getContext('2d');g.fillStyle=desk();g.fillRect(0,0,o.width,o.height);g.scale(q,q);render(g,q);
+  blobOut=await new Promise(k=>o.toBlob(k,'image/png'));
+  const i=$('res');if(i.src)URL.revokeObjectURL(i.src);i.src=URL.createObjectURL(blobOut);
+  $('out').hidden=false;
+  window.winterNav.pushLayer('cardOut',()=>closeOut(true));
+ }finally{sv.disabled=false;sv.textContent='存图';draw()}
+};
+$('back').onclick=()=>closeOut();
+$('share').onclick=async()=>{const f=new File([blobOut],'card.png',{type:'image/png'});try{if(navigator.canShare?.({files:[f]})){await navigator.share({files:[f]});return}}catch(e){if(e.name=='AbortError')return}const a=document.createElement('a');a.href=$('res').src;a.download='card.png';a.click()};
+
+addEventListener('resize',draw);new ResizeObserver(draw).observe($('stage'));
+ui();kit();
+(async()=>{
+ if(EDIT){
+  const x=await snowAlbum.item(EDIT);
+  if(x?.cfg){
+   S=Object.assign(FRESH(),JSON.parse(x.cfg));
+   await Promise.all(S.st.map(t=>t.k.startsWith('m:')?get(t.k).then(b=>b&&pic(URL.createObjectURL(b)).then(i=>imgs[t.k]=i)):load(t.k)));
+   ui();face();
+  }
+  const b=REPLACE==='snow'?await get('snap'):await get('src:'+EDIT);
+  if(b){await setPhoto(b,false);if(REPLACE==='snow')window.winterNav.toast('已用新雪地替换照片，边框和贴纸都在')}
+ }else{
+  const b=REPLACE==='snow'?await get('snap'):await get('photo');
+  if(b){await setPhoto(b,REPLACE==='snow');if(REPLACE==='snow')window.winterNav.toast('已用新雪地替换照片，边框和贴纸都在')}
+ }
+})();
+const face=()=>Promise.all([...new Set([FONTS[S.font],S.font=='花体'?'Fell':FONTS[S.font]])].map(f=>document.fonts.load(`40px ${f}`,(S.t1||'M')+(S.t2||'0')))).catch(()=>{}).then(()=>{stale=true;draw()});face();
+</script>
+</body>
+</html>

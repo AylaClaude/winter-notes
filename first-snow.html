@@ -1,0 +1,1442 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><style>@view-transition{navigation:auto}</style><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>First Snow · Ayla 冬日手记</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none}
+body{margin:0;overflow:hidden;background:#e7edf5;color:#617e9f;font:11px -apple-system,sans-serif}
+canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none;cursor:crosshair}
+header{position:fixed;top:calc(25px + env(safe-area-inset-top));left:24px;right:24px;display:flex;align-items:center;justify-content:space-between;pointer-events:none}
+.title{font:italic 28px Georgia,serif;letter-spacing:-.8px}
+.sub{font-size:9px;letter-spacing:3px;margin-top:7px}
+#tip{position:fixed;top:25%;width:100%;pointer-events:none;text-align:center;color:#7892af;font-size:13px;letter-spacing:3px;transition:opacity .3s}
+#tip i{display:block;font:italic 15px Georgia;margin-bottom:9px;letter-spacing:.5px}
+footer{position:fixed;bottom:max(25px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);display:grid;justify-items:center;gap:12px}
+nav{display:flex;gap:4px;background:#ffffffe0;border:1px solid white;padding:7px;border-radius:32px;box-shadow:0 8px 28px #556d8b24;backdrop-filter:blur(12px)}
+button{border:0;background:transparent;border-radius:23px;color:#7288a0;width:min(15vw,65px);height:56px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;font-size:11px;touch-action:manipulation;cursor:pointer;padding:0}
+button.active{background:#839ab2;color:white}
+button:active{transform:scale(.92)}
+svg{width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.bar{display:flex;align-items:center;gap:10px}
+#box{display:none;align-items:center;gap:12px;background:#ffffffba;border:1px solid white;padding:10px 16px;border-radius:25px}
+input{width:110px;height:4px;accent-color:#819bb5}
+#box:before,#box:after{content:'';width:4px;height:4px;border-radius:100%;background:#8ca2b9}
+#box:after{width:13px;height:13px}
+#undo{width:39px;height:39px;background:#ffffffba;border:1px solid white;border-radius:50%}
+</style>
+<canvas id="paper"></canvas>
+<header><div><div class="title">First Snow</div><div class="sub">AYLA · 冬日手记</div></div><span id="count">猫咪路过</span></header>
+<div id="tip"><i>Little paws in the snow.</i>让小猫在雪地上走一走</div>
+<footer><div class="bar"><div id="box"><input aria-label="笔触粗细" type="range" id="size" min="3" max="24" value="7"></div>
+<button id="undo" aria-label="撤销"><svg viewBox="0 0 24 24"><path d="M4 9h10a6 6 0 0 1 0 12h-3M10 3 4 9l6 6"/></svg></button></div>
+<nav>
+<button data-tool="finger"><svg viewBox="0 0 24 24"><path d="M8 13V4a2 2 0 0 1 4 0v7-2a2 2 0 0 1 4 0v2a2 2 0 0 1 4 0v2q3-1 2 3-1 6-7 6h-3q-3 0-5-3l-5-6q0-4 4-1Z"/></svg>手指</button>
+<button data-tool="stick"><svg viewBox="0 0 24 24"><path d="M3 21 19 3M12 11l-2-7m4 6 7-1"/></svg>树枝</button>
+<button class="active" data-tool="paw"><svg viewBox="0 0 24 24" style="fill:currentColor;stroke:none"><ellipse cx="4" cy="10" rx="2.5" ry="3.4"/><ellipse cx="9" cy="5" rx="2.5" ry="3.4"/><ellipse cx="15" cy="5" rx="2.5" ry="3.4"/><ellipse cx="20" cy="10" rx="2.5" ry="3.4"/><path d="M5 18Q5 15 9 12Q12 9 15 12Q21 17 18 20Q16 22 12 20Q7 23 5 18"/></svg>猫爪</button>
+<button data-tool="erase"><svg viewBox="0 0 24 24"><path d="M3 14 14 3q1-1 2 0l5 5q1 1 0 2L10 21H7l-4-5q-1-1 0-2ZM8 9l7 7M10 21h11"/></svg>抚平</button>
+<button id="clear"><svg viewBox="0 0 24 24"><path d="M3 11a9 9 0 1 1 2 7M3 4v7h7"/></svg>新雪</button>
+</nav></footer>
+<script src="snow-album.js?v=4"></script>
+<script src="winter-nav.js?v=6"></script>
+<script>
+'use strict';
+const $=id=>document.getElementById(id),c=$('paper'),g=c.getContext('2d'),size=$('size'),R=Math.random;
+const w=innerWidth,h=innerHeight,s=Math.min(2,devicePixelRatio||1,Math.sqrt(2000000/(w*h)));
+const W=c.width=Math.round(w*s),H=c.height=Math.round(h*s);
+g.scale(W/w,H/h);
+function layer(){let a=document.createElement('canvas');a.width=W;a.height=H;return a}
+const snow=layer(),bg=snow.getContext('2d'),stack=[],spare=[];
+function noise(s){
+ const cols=Math.ceil(W/s)+3,a=Float32Array.from({length:cols*(Math.ceil(H/s)+3)},()=>R()*2-1);
+ return (x,y)=>{
+ let u=x/s,v=y/s,i=Math.floor(u),j=Math.floor(v),k=i+j*cols;
+ u-=i;v-=j;u=u*u*(3-2*u);v=v*v*(3-2*v);
+ return (a[k]*(1-u)+a[k+1]*u)*(1-v)+(a[k+cols]*(1-u)+a[k+cols+1]*u)*v
+ }}
+function makeSnow(){
+ const im=bg.createImageData(W,H),[a,b,d,e,f]=[2.3,5,11,26,65].map(noise);
+ for(let y=0;y<H;y++)for(let x=0;x<W;x++){
+ let i=(y*W+x)*4,v=a(x,y)*6+b(x,y)*7+d(x,y)*5+e(x,y)*5+f(x,y)*4+(R()+R()-1)*10;
+ if(R()>.991)v+=R()*30;
+ im.data[i]=226+v;im.data[i+1]=235+v*.92;im.data[i+2]=246+v*.73;im.data[i+3]=255}
+ bg.putImageData(im,0,0);g.drawImage(snow,0,0,w,h)
+}
+function save(){
+ let a=stack.length===6?stack.shift():(spare.pop()||layer());a.getContext('2d').drawImage(c,0,0);window.onSnowSave?.(a);stack.push(a)
+}
+function fleck(x,y,r,color){g.fillStyle=color;g.beginPath();g.arc(x,y,r,0,Math.PI*2);g.fill()}
+function pad(x,y,rx,ry,a){
+ g.save();g.translate(x,y);g.rotate(a);
+ let jitter=Array.from({length:64},()=>(R()-.5)*.76);
+ function shape(expand,dx,dy,color){
+ g.beginPath();
+ jitter.forEach((j,i)=>{let t=i*Math.PI/32;g.lineTo(Math.cos(t)*(rx+expand+j)+dx,Math.sin(t)*(ry+expand+j)+dy)});
+ g.closePath();g.fillStyle=color;g.fill()}
+ shape(1.9,.55,1.05,'#ffffffb3');shape(1.1,0,.1,'#f8fbff');shape(.15,-.25,-.35,'#7696bc');
+ let grad=g.createRadialGradient(rx*.23,ry*.3,.15,0,0,Math.max(rx,ry)*1.13);
+ grad.addColorStop(0,'#aec7e1');grad.addColorStop(.45,'#9fbada');grad.addColorStop(.78,'#86a5c9');grad.addColorStop(1,'#6c8caf');
+ shape(0,0,0,grad);g.save();g.clip();
+ for(let i=0;i<rx*ry*2.5;i++)fleck((R()*2-1)*rx,(R()*2-1)*ry,.12+R()*.48,R()>.5?'#ebf5ff3b':'#4e709e26');
+ g.restore();
+ for(let i=0;i<(rx+ry)*3.6;i++){
+ let t=R()*6.283,r=(R()-.32)*2.8;
+ fleck(Math.cos(t)*(rx+r),Math.sin(t)*(ry+r),.18+R()*.83,R()>.18?'#fbfdffe0':'#87a0c27a')}
+ for(let i=0;i<(rx+ry)*.8;i++){
+ let t=R()*6.283,r=1.7+R()*2.4;fleck(Math.cos(t)*(rx+r),Math.sin(t)*(ry+r),R()*.55+.13,'#ffffffab')}
+ g.restore()
+}
+function paw(x,y,a=0){
+ g.save();g.translate(x,y);g.rotate(a);
+ pad(-13,-4,3.9,5.4,-.43);pad(-5,-11,4.1,5.6,-.18);pad(5,-11,4.1,5.6,.18);pad(13,-4,3.9,5.4,.43);pad(0,6,10.7,8.5,0);
+ g.restore()
+}
+let tool='paw',points=[],flakes=[],n=0,dist=0,side=1,source='',widths={finger:7,stick:3,erase:24};
+let strokeFrame=0
+function flushStroke(){
+ if(!strokeFrame)return
+ cancelAnimationFrame(strokeFrame);strokeFrame=0
+ if(points.length)stroke()
+}
+function stroke(){
+ g.drawImage(stack[stack.length-1],0,0,w,h);
+ const path=new Path2D(),first=points[0],last=points[points.length-1],b=+size.value,k=Math.min(1,b/7);
+ path.moveTo(first.x,first.y);
+ for(let i=1;i<points.length-1;i++){let p=points[i],q=points[i+1];path.quadraticCurveTo(p.x,p.y,(p.x+q.x)/2,(p.y+q.y)/2)}
+ path.lineTo(last.x+.01,last.y);
+ g.lineJoin=g.lineCap='round';
+ function line(x,y,r,color){g.save();g.translate(x,y);g.lineWidth=r;g.strokeStyle=color;g.stroke(path);g.restore()}
+ line(.5*k,1.1*k,b+4*k,'#ffffffb8');line(0,0,b+2*k,'#f6f9ff');line(-.3*k,-.5*k,b+.3*k,'#93accb');line(0,0,b,'#7899c0');line(.3*k,.65*k,b*.8,'#8eacd0');line(.5*k,.8*k,b*.55,'#a1bcda');
+ for(let f of flakes)fleck(...f)
+}
+function pos(e){
+ let p=e.touches?e.touches[0]:e,r=c.getBoundingClientRect();
+ return {x:(p.clientX-r.left)*w/r.width,y:(p.clientY-r.top)*h/r.height}
+}
+function paint(p){
+ let a=points[points.length-1]||p,dx=p.x-a.x,dy=p.y-a.y,l=Math.hypot(dx,dy);
+ if(points.length&&l<.5)return;
+ points.push(p);$('count').textContent='已触摸 '+(++n);
+ if(tool==='paw'){
+ if(!l)paw(p.x,p.y);
+ for(let t=42-dist;t<=l;t+=42){
+ paw(a.x+dx*t/l-dy/l*side*5,a.y+dy*t/l+dx/l*side*5,Math.atan2(dy,dx)+Math.PI/2+side*.1);side*=-1}
+ dist=(dist+l)%42
+ }else if(tool==='erase'){
+ g.save();g.beginPath();let m=Math.max(1,Math.ceil(l/3)),r=+size.value;
+ for(let i=0;i<=m;i++){let x=a.x+dx*i/m,y=a.y+dy*i/m;g.moveTo(x+r,y);g.arc(x,y,r,0,Math.PI*2)}
+ g.clip();g.drawImage(snow,0,0,w,h);g.restore()
+ }else{
+ for(let i=0;i<l*1.6;i++){
+ let t=R(),r=(+size.value/2+(R()-.24)*2.7)*(R()>.5?1:-1);
+ flakes.push([a.x+dx*t-dy/l*r,a.y+dy*t+dx/l*r,.22+R()*.85,R()>.22?'#fbfdffe0':'#86a1c18c'])}
+ if(!strokeFrame)strokeFrame=requestAnimationFrame(flushStroke)
+ }}
+function start(e){
+ if(e.cancelable)e.preventDefault();if(source)return;
+ source=e.touches?'touch':'mouse';$('tip').style.opacity=0;dist=0;save();paint(pos(e))
+}
+function move(e){
+ if(!source||(source==='touch'&&!e.touches))return;
+ if(e.cancelable)e.preventDefault();paint(pos(e))
+}
+function end(){flushStroke();source='';points=[];flakes=[]}
+c.addEventListener('touchstart',start,{passive:false});c.addEventListener('touchmove',move,{passive:false});
+c.addEventListener('touchend',end);c.addEventListener('touchcancel',end);
+c.addEventListener('mousedown',start);window.addEventListener('mousemove',move);window.addEventListener('mouseup',end);window.addEventListener('blur',end);
+const buttons=document.querySelectorAll('[data-tool]');
+const DRAFT_KEY='firstsnow.draft.v1';
+function saveBrush(){try{localStorage.setItem(DRAFT_KEY,JSON.stringify({tool,widths}))}catch{}}
+buttons.forEach(b=>b.onclick=()=>{
+ end();tool=b.dataset.tool;buttons.forEach(el=>el.classList.toggle('active',el===b));
+ $('box').style.display=tool==='paw'?'none':'flex';if(widths[tool])size.value=widths[tool];$('count').textContent=b.textContent.trim();saveBrush()
+});
+size.oninput=()=>{widths[tool]=+size.value;saveBrush()};
+try{const d=JSON.parse(localStorage.getItem(DRAFT_KEY)||'null');if(d){if(d.widths)Object.assign(widths,d.widths);const tb=[...buttons].find(b=>b.dataset.tool===d.tool);if(tb)tb.onclick()}}catch{}
+$('clear').onclick=()=>{end();save();g.drawImage(snow,0,0,w,h);n=0;$('count').textContent='等待触摸';$('tip').style.opacity=0};
+$('undo').onclick=()=>{end();let a=stack.pop();if(a){g.drawImage(a,0,0,w,h);$('tip').style.opacity=0;$('count').textContent='已撤销';window.onSnowUndo?.(a);a.objects=null;if(spare.length<2)spare.push(a)}};
+makeSnow();
+for(let i=0;i<6;i++)paw(w*.23+i*w*.095+(i%2?7:-7),h*.69-i*Math.min(39,h*.058),.62+(i%2?.14:-.14));
+</script></html>
+
+<style>
+[hidden]{display:none!important}
+#count{max-width:49%;text-align:right;line-height:1.6}
+#shelf,#actions,#makerBar,#shots{display:flex;gap:4px;align-items:center;justify-content:center;padding:6px 8px;background:#ffffffed;border:1px solid white;box-shadow:0 6px 22px #3d628420;border-radius:26px}
+#shelf{position:fixed;z-index:3;left:50%;transform:translateX(-50%);width:min(93vw,430px);bottom:calc(max(25px,env(safe-area-inset-bottom)) + 5px);flex-direction:column;align-items:stretch;padding:12px 14px 16px;animation:rise .2s ease-out}
+@keyframes rise{from{opacity:0;bottom:0}}
+#shelf .row{display:flex;align-items:center;justify-content:space-between;gap:6px}
+#shelf strong{font-size:15px;font-weight:500;margin-left:8px;flex:1}
+#shelf p{text-align:center;font-size:12px;line-height:1.9;margin:15px auto}
+#shelf button,#actions button,#makerBar button,#shots button{height:40px;width:auto;padding:0 min(3vw,15px);font-size:13px;white-space:nowrap}
+#shelf .solid,#actions .solid,#makerBar .solid,#shots .solid{background:#7b96b2;color:white}
+#shelf .grid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;overflow-y:auto;max-height:35vh;margin:6px 0}
+#shelf .grid button{padding:5px;background:#eaf2fa;border-radius:16px;width:100%;height:78px}
+#shelf img{height:100%;max-width:100%;object-fit:contain;pointer-events:none}
+#shelf small{display:block;letter-spacing:2px;margin:9px 4px;color:#829ab6}
+#shelf.removing .grid button{box-shadow:inset 0 0 0 1px #d2a5ab}
+#actions button{font-size:12px;padding:0 min(2.7vw,14px)}
+#actions button:disabled{opacity:.39}
+#makerBar span{font-size:12px;padding:0 6px}
+#actions .red,#shelf .red{color:#ae676e}
+body.making #mainNav,body.making #box,body.making #side,footer.dressing #makerBar,body.pasting #mainNav,body.pasting #box,body.collecting footer,body.collecting #side{display:none!important}
+#pic img{border:0;border-radius:2px;max-height:66vh;object-fit:contain}
+#pic #shots button:not(.solid){background:transparent;color:#617e9f}
+#pic #totree{display:block;width:auto!important;min-width:0;height:48px;padding:0 26px;border-radius:24px;background:#b4232f!important;color:#fff!important;font-size:15px;white-space:nowrap;line-height:48px}
+#pic img{max-height:56vh!important}
+#pic span{display:none}
+#totree:disabled{opacity:.6}
+#shelf .row:last-child{flex-wrap:wrap;justify-content:center}
+#mentree{background:#b4232f!important;color:#fff!important}
+#mentree:disabled{opacity:.45}
+#pic>a{padding:12px 20px;background:#718fad;color:white;border-radius:24px;text-decoration:none}
+#notice{position:fixed;top:calc(91px + env(safe-area-inset-top));z-index:7;left:50%;transform:translateX(-50%);background:#476786e6;padding:10px 16px;color:white;border-radius:24px;font-size:12px;width:max-content;max-width:91vw;pointer-events:none}
+#side{gap:7px;max-height:calc(100dvh - 235px);overflow:auto;scrollbar-width:none}
+#side button{flex-shrink:0}
+@media(max-height:680px){footer{gap:6px;bottom:max(9px,env(safe-area-inset-bottom))}#side{bottom:108px}#tray button{height:44px}#tray img{height:36px}header{top:16px}}
+</style>
+<div id="notice" hidden></div>
+<section id="shelf" hidden aria-label="雪人收藏盒">
+<div class="row"><strong>雪人收藏盒</strong><button id="manage">管理</button><button id="shut">收起</button></div>
+<div id="savedGrid" class="grid"></div>
+<p id="empty">这里会收好你亲手堆的雪人<br>点「完成」就能带它回雪地</p>
+<div id="stock"><small>冬日小物</small><div class="grid" id="stockGrid"></div></div>
+<div class="row"><button id="makeNew" class="solid">＋ 堆雪人</button><button id="mentree">挂到圣诞树</button><button id="getPng">导出透明 PNG</button></div>
+</section>
+<style>
+#makerBar{width:min(93vw,360px);justify-content:space-between}
+#makerBar span{flex:1;text-align:center;white-space:nowrap;font-size:clamp(10px,3.1vw,13px);padding:0}
+#makerBar button{padding:0 8px}
+#makerBar #weather{width:34px;height:34px;padding:0}
+#makerBar #weather.on{background:#839ab2;color:white}
+#actions{width:max-content}
+#side button{position:relative}
+#side #build,#side #library{gap:1px}
+#side #build svg,#side #library svg{width:18px;height:18px}
+#side #build:after,#side #library:after{font-size:9px;line-height:11px}
+#side #build:after{content:'雪人'}
+#side #library:after{content:'收藏'}
+#nojs{position:fixed;z-index:20;inset:0;background:#ecf3fb;color:#54718e;display:grid;place-content:center;text-align:center;line-height:2;padding:24px;font-size:15px}
+</style>
+<noscript><div id="nojs"><i class="title">First Snow</i><p>当前预览未启用脚本。<br>请用支持 JavaScript 的浏览器打开本页，<br>或将 HTML 放到你的站点上使用。</p></div></noscript>
+
+<style>
+#men,#air{pointer-events:none;z-index:0;touch-action:none}
+header,#tip,footer{z-index:1}
+.x{width:44px;height:44px;background:#ffffffba;border:1px solid white;border-radius:50%}
+.x.on{background:#839ab2;color:white}
+.x svg{width:21px;height:21px}
+#side{position:fixed;right:max(14px,env(safe-area-inset-right));bottom:calc(max(25px,env(safe-area-inset-bottom)) + 116px);z-index:1;display:grid;gap:9px}
+#pic{position:fixed;inset:0;z-index:5;display:none;flex-direction:column;align-items:center;justify-content:center;gap:16px;background:#d5deeaf2;font-size:13px;color:#617e9f}
+#pic img{max-width:78vw;max-height:74vh;border:6px solid white;border-radius:10px;box-shadow:0 8px 28px #556d8b24;-webkit-touch-callout:default;-webkit-user-select:auto;user-select:auto}
+#pic button{width:88px;height:44px;background:#839ab2;color:white;font-size:13px}
+footer nav{transition:opacity .22s ease,transform .22s ease}
+footer.dressing nav#mainNav{display:none}
+#wardrobe{display:none;gap:4px;background:#ffffffeb;border:1px solid white;padding:7px;border-radius:32px;box-shadow:0 8px 28px #556d8b24;backdrop-filter:blur(12px)}
+footer.dressing #wardrobe{display:flex;animation:drawerIn .24s cubic-bezier(.22,1,.36,1)}
+#wardrobe button{width:min(14vw,58px);height:56px;border-radius:23px;color:#677f99;font-size:11px;gap:4px}
+#wardrobe button.has{background:#eaf1f8;color:#4f6b8a}
+#wardrobe button.done{color:#4f6b8a;font-weight:600}
+#delMan{display:none;width:39px;height:39px;background:#ffffffcf;border:1px solid white;border-radius:50%;color:#9a6b73}
+footer.dressing #delMan{display:flex}
+#wardrobe button.open{background:#839ab2;color:white}
+#tray{display:none;grid-template-columns:repeat(5,min(15vw,58px));gap:5px;justify-content:center;background:#ffffffeb;border:1px solid white;padding:8px;border-radius:26px;box-shadow:0 8px 28px #556d8b24;backdrop-filter:blur(12px)}
+#tray.show{display:grid;animation:drawerIn .22s cubic-bezier(.22,1,.36,1)}
+#tray.c4{grid-template-columns:repeat(4,min(17vw,68px))}
+#tray.c3{grid-template-columns:repeat(3,min(20vw,78px))}
+#tray button{width:100%;height:58px;border-radius:18px;border:2px solid transparent;color:#7f94ab;font-size:11px;gap:3px;flex-direction:column;transition:background .16s,border-color .16s}
+#tray button.on{background:#e3ecf6;border-color:#839ab2;color:#4f6b8a}
+#tray .pair{display:flex;gap:2px;align-items:center;pointer-events:none}
+#tray img{width:44px;height:44px;object-fit:contain;pointer-events:none}
+#tray .pair img{width:27px;height:36px}
+#tray canvas{position:static;inset:auto;width:46px;height:46px;pointer-events:none}
+#side{transition:opacity .2s}
+#side.away{opacity:0;pointer-events:none}
+#paper,#men,#air{transform-origin:0 0;transition:transform .42s cubic-bezier(.22,1,.36,1)}
+@media (prefers-reduced-motion:reduce){#paper,#men,#air{transition:none}#tray.show,footer.dressing #wardrobe{animation:none}}
+@keyframes drawerIn{from{opacity:0;transform:translateY(10px) scale(.97)}to{opacity:1;transform:none}}
+</style>
+<style>
+.bar .x{display:flex;width:44px;height:44px;gap:1px;background:#ffffffd9}
+.bar #undo{width:44px;height:44px;background:#ffffffd9}
+.bar #build svg,.bar #shoot svg{width:19px;height:19px}
+.bar #build:after,.bar #shoot:after{font-size:9px;line-height:10px}.bar #build:after{content:'雪人'}.bar #shoot:after{content:'存图'}
+#more svg circle{fill:currentColor;stroke:none;r:1.7px}#more.on{background:#839ab2;color:#fff}
+body.making .bar .x,body.pasting .bar .x{display:none!important}
+#side{display:grid;opacity:0;visibility:hidden;transform:translateY(8px) scale(.94);transform-origin:calc(100% - 22px) calc(100% + 26px);transition:opacity .13s ease-in,transform .16s cubic-bezier(.4,0,.9,.6),visibility 0s linear .16s!important;right:max(16px,env(safe-area-inset-right));bottom:calc(max(25px,env(safe-area-inset-bottom)) + 140px)!important;gap:4px;padding:7px;background:#fffffff0;border:1px solid #fff;border-radius:22px;box-shadow:0 8px 28px #556d8b30;max-height:none}
+#side.open{opacity:1;visibility:visible;transform:none;transition:opacity .12s ease-out,transform .3s cubic-bezier(.2,1.35,.35,1),visibility 0s!important}
+@media(prefers-reduced-motion:reduce){#side,#side.open{transform:none;transition:opacity .12s,visibility 0s!important}}
+#side button{width:138px;height:44px;flex-direction:row;justify-content:flex-start;gap:10px;padding:0 13px;border:0;border-radius:16px;background:transparent;font-size:14px}
+#side button.on{background:#839ab2;color:#fff}
+#side #library svg{width:21px;height:21px}#side #library:after{content:none}
+header,footer{transition:opacity .16s}
+body.drawing header,body.drawing footer{opacity:.12;pointer-events:none}body.drawing footer *{pointer-events:none}
+.bar{gap:6px}.bar #box{padding:10px 11px;gap:8px}.bar #box input{width:72px}@media(max-width:360px){.bar #box input{width:46px}}
+</style>
+<canvas id="men"></canvas><canvas id="air"></canvas><div id="side"></div>
+<div id="pic"><img alt="雪地上画的画"><span>长按图片保存</span><button>回雪地</button></div>
+<script>
+'use strict';
+(()=>{
+const bar=$('side');
+function btn(label,svg){const b=document.createElement('button');b.className='x';b.setAttribute('aria-label',label);b.innerHTML='<svg viewBox="0 0 24 24">'+svg+'</svg>';bar.append(b);return b}
+const say=t=>$('count').textContent=t;
+// 跟着走：她松手以后，从她出发的地方跟上来
+const bF=btn('跟着走','<path d="M8 3c2.200 0 3 2 3 4.500S10 12 8 12 5 10 5 7.500 5.800 3 8 3ZM6 14.500h4v1a2 2 0 0 1-4 0ZM16 7c2.200 0 3 2 3 4.500S18 16 16 16s-3-2-3-4.500S13.800 7 16 7ZM14 18.500h4v1a2 2 0 0 1-4 0Z"/>');
+let follow=true,path=[],todo=[],timer=0;bF.classList.add('on');bF.setAttribute('aria-pressed','true');
+function shoe(x,y,a){
+ g.save();g.translate(x,y);g.rotate(a);g.scale(1.3,1.3);
+ pad(0,-7,8,11.5,0);pad(0,11.5,6.6,6.6,0);
+ g.fillStyle='#d9e7f6';g.beginPath();g.moveTo(0,-3);g.bezierCurveTo(-6,-7.5,-3.200,-12,0,-8.800);g.bezierCurveTo(3.200,-12,6,-7.5,0,-3);g.fill();
+ g.restore();
+ if(window.__snowSfx)window.__snowSfx('shoe')
+}
+function step(){timer=0;if(source||!todo.length)return;shoe(...todo.shift());if(todo.length)timer=setTimeout(step,300)}
+function finish(){clearTimeout(timer);timer=0;while(todo.length)shoe(...todo.shift())}
+function drop(){clearTimeout(timer);timer=0;todo=[]}
+function plan(){
+ let best=null;
+ for(const sd of [1,-1]){
+  const st=[];let d=30,k=1,off=0;
+  for(let i=1;i<path.length;i++){
+   const a=path[Math.max(0,i-12)],b=path[i],p=path[i-1],dx=b.x-p.x,dy=b.y-p.y,l=Math.hypot(dx,dy);if(!l)continue;
+   const an=Math.atan2(b.y-a.y,b.x-a.x);
+   for(let t=64-d;t<=l;t+=64){
+    const o=sd*(56+k*10),x=p.x+dx*t/l-Math.sin(an)*o,y=p.y+dy*t/l+Math.cos(an)*o;
+    if(x<14||x>w-14||y<85||y>h-155)off++;
+    if(path.every(m=>Math.hypot(m.x-x,m.y-y)>38)&&st.every(m=>Math.hypot(m[0]-x,m[1]-y)>52))st.push([x,y,an+Math.PI/2+k*.1]);else off+=.5;k*=-1}
+   d=(d+l)%64}
+  if(!best||off<best.off)best={off,st}}
+ todo=best.st;if(todo.length)timer=setTimeout(step,650)
+}
+bF.onclick=()=>{follow=!follow;bF.classList.toggle('on',follow);bF.setAttribute('aria-pressed',follow);if(!follow)drop();say(follow?'有人跟着':'自己走走')};
+// 声音引擎：Web Audio 合成干雪冰晶压碎的“咯吱”声、划雪沙沙声与极轻冬风
+const bA=btn('踩雪声','<path d="M11 5 6 9H3v6h3l5 4V5ZM15.5 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12"/>');
+let sfxOn=true,ac=null,crunchBuf=null,softBuf=null,windNode=null,windGain=null;
+bA.classList.add('on');bA.setAttribute('aria-pressed','true');
+function ensureAudio(){
+ if(!sfxOn)return null;
+ if(!ac){
+  const Ctx=window.AudioContext||window.webkitAudioContext;
+  if(!Ctx)return null;
+  ac=new Ctx();
+  const sr=ac.sampleRate,len=sr*2;
+  crunchBuf=ac.createBuffer(1,len,sr);
+  softBuf=ac.createBuffer(1,len,sr);
+  const d1=crunchBuf.getChannelData(0),d2=softBuf.getChannelData(0);
+  let lp=0;
+  for(let i=0;i<len;i++){
+   const w0=R()*2-1;
+   // 稀疏冰晶爆裂脉冲：模拟松雪受压时细碎晶体断裂的咯吱感
+   const grit=Math.pow(R(),4.8)*(R()>.5?1:-1)*1.9;
+   d1[i]=Math.max(-1,Math.min(1,w0*.24+grit));
+   lp=lp*.82+w0*.18;
+   d2[i]=lp*2.2
+  }
+ }
+ if(ac.state==='suspended')ac.resume().catch(()=>{});
+ return ac
+}
+function playSnow(kind){
+ if(!sfxOn)return;
+ const ctx=ensureAudio();if(!ctx)return;
+ const now=ctx.currentTime;
+ const src=ctx.createBufferSource();
+ src.buffer=kind==='erase'?softBuf:crunchBuf;
+ const off=R()*1.5;
+ const bp=ctx.createBiquadFilter(),g0=ctx.createGain();
+ if(kind==='paw'){
+  bp.type='bandpass';bp.frequency.setValueAtTime(2100+R()*900,now);bp.Q.value=1.1;
+  g0.gain.setValueAtTime(.001,now);
+  g0.gain.linearRampToValueAtTime(.15,now+.012);
+  g0.gain.exponentialRampToValueAtTime(.001,now+.082);
+  src.connect(bp);bp.connect(g0);g0.connect(ctx.destination);
+  src.start(now,off,.09)
+ }else if(kind==='shoe'){
+  // 两段叠加：低频松雪沉垫 + 中高频脆压雪
+  bp.type='bandpass';bp.frequency.setValueAtTime(1350+R()*420,now);bp.Q.value=.95;
+  g0.gain.setValueAtTime(.001,now);
+  g0.gain.linearRampToValueAtTime(.22,now+.024);
+  g0.gain.exponentialRampToValueAtTime(.001,now+.145);
+  src.connect(bp);bp.connect(g0);g0.connect(ctx.destination);
+  src.start(now,off,.155);
+  const s2=ctx.createBufferSource();s2.buffer=softBuf;
+  const lp=ctx.createBiquadFilter();lp.type='lowpass';lp.frequency.value=340;
+  const g2=ctx.createGain();
+  g2.gain.setValueAtTime(.001,now);g2.gain.linearRampToValueAtTime(.14,now+.02);g2.gain.exponentialRampToValueAtTime(.001,now+.13);
+  s2.connect(lp);lp.connect(g2);g2.connect(ctx.destination);
+  s2.start(now,R()*1.5,.14)
+ }else if(kind==='ball'||kind==='stack'){
+  bp.type='bandpass';bp.frequency.setValueAtTime((kind==='stack'?1450:1100)+R()*350,now);bp.Q.value=.85;
+  g0.gain.setValueAtTime(.001,now);
+  g0.gain.linearRampToValueAtTime(kind==='stack'?.24:.18,now+.016);
+  g0.gain.exponentialRampToValueAtTime(.001,now+(kind==='stack'?.15:.12));
+  src.connect(bp);bp.connect(g0);g0.connect(ctx.destination);
+  src.start(now,off,.16);
+  if(kind==='stack'){
+   const s2=ctx.createBufferSource();s2.buffer=softBuf;
+   const lp=ctx.createBiquadFilter();lp.type='lowpass';lp.frequency.value=420;
+   const g2=ctx.createGain();
+   g2.gain.setValueAtTime(.001,now);g2.gain.linearRampToValueAtTime(.16,now+.012);g2.gain.exponentialRampToValueAtTime(.001,now+.11);
+   s2.connect(lp);lp.connect(g2);g2.connect(ctx.destination);
+   s2.start(now,R()*1.5,.12)
+  }
+ }else if(kind==='roll'){
+  bp.type='bandpass';bp.frequency.setValueAtTime(920+R()*320,now);bp.Q.value=.75;
+  g0.gain.setValueAtTime(.001,now);
+  g0.gain.linearRampToValueAtTime(.095,now+.02);
+  g0.gain.exponentialRampToValueAtTime(.001,now+.095);
+  src.connect(bp);bp.connect(g0);g0.connect(ctx.destination);
+  src.start(now,off,.1)
+ }else if(kind==='pop'){
+  bp.type='bandpass';bp.frequency.setValueAtTime(2400+R()*600,now);bp.Q.value=1.6;
+  g0.gain.setValueAtTime(.001,now);
+  g0.gain.linearRampToValueAtTime(.11,now+.008);
+  g0.gain.exponentialRampToValueAtTime(.001,now+.065);
+  src.connect(bp);bp.connect(g0);g0.connect(ctx.destination);
+  src.start(now,off,.07)
+ }else if(kind==='stick'||kind==='finger'||kind==='erase'){
+  bp.type='bandpass';
+  bp.frequency.setValueAtTime(kind==='stick'?3100+R()*900:kind==='finger'?1700+R()*500:850+R()*280,now);
+  bp.Q.value=kind==='erase'?.7:1.25;
+  const peak=kind==='stick'?.085:kind==='finger'?.095:.08;
+  g0.gain.setValueAtTime(.001,now);
+  g0.gain.linearRampToValueAtTime(peak,now+.015);
+  g0.gain.exponentialRampToValueAtTime(.001,now+.072);
+  src.connect(bp);bp.connect(g0);g0.connect(ctx.destination);
+  src.start(now,off,.08)
+ }
+}
+window.__snowSfx=playSnow;
+function syncWind(){
+ if(falling&&sfxOn){
+  const ctx=ensureAudio();if(!ctx)return;
+  if(!windNode){
+   const s=ctx.createBufferSource();s.buffer=softBuf;s.loop=true;
+   const lp=ctx.createBiquadFilter();lp.type='lowpass';lp.frequency.value=310;
+   const gn=ctx.createGain();gn.gain.setValueAtTime(.0001,ctx.currentTime);
+   s.connect(lp);lp.connect(gn);gn.connect(ctx.destination);s.start();
+   windNode=s;windGain=gn
+  }
+  windGain.gain.cancelScheduledValues(ctx.currentTime);
+  windGain.gain.setTargetAtTime(.032,ctx.currentTime,.45)
+ }else if(windGain&&ac){
+  windGain.gain.cancelScheduledValues(ac.currentTime);
+  windGain.gain.setTargetAtTime(.0001,ac.currentTime,.35)
+ }
+}
+bA.onclick=()=>{
+ sfxOn=!sfxOn;bA.classList.toggle('on',sfxOn);bA.setAttribute('aria-pressed',sfxOn);
+ say(sfxOn?'踩雪声开了':'已静音');
+ if(sfxOn)playSnow('paw');
+ syncWind()
+};
+// 堆雪人：滚雪球（画圈/拖动变大+压雪痕与碎雪）-> 自由堆叠（吸附+震动+扑簌落雪）-> 点雪人弹出冬日配饰抽屉
+const bM=btn('堆雪人','<circle cx="12" cy="7.5" r="3"/><circle cx="12" cy="15.5" r="5"/><path d="M5.5 13 8 14.5M18.5 13 16 14.5"/>');
+const menC=$('men'),mg=menC.getContext('2d'),mq=Math.min(3,devicePixelRatio||1);
+menC.width=w*mq;menC.height=h*mq;mg.scale(mq,mq);
+const footerEl=document.querySelector('footer'),mainNav=footerEl.querySelector('nav');
+mainNav.id='mainNav';
+// 顶部工具条补一个装扮模式下的小删除按钮
+const delBtn=document.createElement('button');
+delBtn.id='delMan';delBtn.setAttribute('aria-label','删掉这只雪人');
+delBtn.innerHTML='<svg viewBox="0 0 24 24"><path d="M5 7h14M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2m-8 0 1 12a2 2 0 0 0 2 2h4a2 2 0 0 0 2-2l1-12"/></svg>';
+footerEl.querySelector('.bar').append(delBtn);
+// 底部冬日配饰抽屉
+const wardrobe=document.createElement('div');
+wardrobe.id='wardrobe';
+wardrobe.setAttribute('role','toolbar');
+wardrobe.setAttribute('aria-label','雪人冬日配饰');
+wardrobe.innerHTML=
+ '<button data-acc="face"><svg viewBox="0 0 24 24"><circle cx="9" cy="10" r="1.3" fill="currentColor"/><circle cx="15" cy="10" r="1.3" fill="currentColor"/><path d="M12 12.5l5 1.3-5 1.4z"/></svg>表情</button>'+
+ '<button data-acc="scarf"><svg viewBox="0 0 24 24"><path d="M5 9c3.5 2.5 10.5 2.5 14 0M6 12c3.5 2 9.5 2 12 0M14.5 11.8c.8 2.6.6 5.5-.5 8.2"/></svg>围巾</button>'+
+ '<button data-acc="hat"><svg viewBox="0 0 24 24"><path d="M5 17h14M7 17c0-5 2.2-8.5 5-8.5s5 3.5 5 8.5"/><circle cx="12" cy="6.2" r="1.8"/></svg>帽子</button>'+
+ '<button data-acc="arms"><svg viewBox="0 0 24 24"><path d="M4 17 19 6M11 12l-1-6M14 9.8l5 .5"/></svg>手臂</button>'+
+ '<button data-acc="deco"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="2" fill="currentColor"/><circle cx="12" cy="15.5" r="2" fill="currentColor"/></svg>点缀</button>'+
+ '<button data-acc="done" class="done"><svg viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>完成</button>';
+const tray=document.createElement('div');
+tray.id='tray';tray.setAttribute('role','group');
+footerEl.append(tray,wardrobe);
+// 试衣间目录：每一类点开是一排图，看着图直接挑；点缀可以同时摆好几样
+const CAT={
+ face:{label:'表情',cols:5,items:[[1,'豆豆眼'],[2,'眯眯笑'],[3,'乖乖笑'],[4,'戴墨镜']]},
+ scarf:{label:'围巾',cols:5,items:[[1,'红格子围巾','scarf_red'],[2,'蓝白围巾','scarf_blue'],[3,'铃铛蝴蝶结','scarf_bell'],[4,'冬青果','scarf_holly']]},
+ hat:{label:'帽子',cols:5,items:[[1,'圣诞帽','hat_santa'],[2,'毛线帽','hat_beanie'],[3,'鹿角','hat_antler'],[4,'贝雷帽','hat_beret']]},
+ arms:{label:'手臂',cols:3,items:[[1,'树枝手','arms_twig_l','arms_twig_r'],[2,'红手套','arms_mittens_l','arms_mittens_r']]},
+ deco:{label:'点缀',cols:4,multi:true,items:[['btn','扣子'],['blush','腮红'],['candy','拐杖糖','prop_candy'],['cocoa','热可可','prop_cocoa'],['ginger','姜饼人','prop_ginger'],['tree','圣诞树','prop_tree'],['gift','礼物','prop_gift']]}
+};
+let openCat='hat';
+
+let snowmanMode=false,snowmen=[],selectedId=null,nextManId=1;
+let activeDrag=null,bursts=[],menRaf=0,menLast=0;
+bM.setAttribute('aria-pressed','false');
+
+function cloneMen(){return JSON.parse(JSON.stringify(snowmen))}
+
+function makeSeed(){return Array.from({length:28},()=>(R()-.5)*1)}
+function makeSpecks(){return Array.from({length:14},()=>({a:R()*6.283,d:R()*.82,r:.32+R()*.55,light:R()>.45}))}
+
+// 计算某只雪人每个球的世界坐标（由下到上堆叠）
+function layoutBalls(m,tNow){
+ const out=[];
+ const wb=m.wobble>0.005?Math.sin(tNow*15+m.id)*m.wobble:0;
+ const sq=m.wobble>0.005?Math.cos(tNow*18+m.id)*m.wobble*.06:0;
+ let curX=m.x,curY=m.y;
+ for(let i=0;i<m.balls.length;i++){
+  const b=m.balls[i];
+  if(i===0){
+   out.push({x:curX,y:curY,r:b.r,rot:wb*.06,sx:1+sq,sy:1-sq,b})
+  }else{
+   const prev=out[i-1];
+   const dy=prev.r*.76+b.r*.72;
+   const sway=wb*i*3.2;
+   curX=prev.x+b.dx+sway;
+   curY=prev.y-dy;
+   out.push({x:curX,y:curY,r:b.r,rot:wb*(.07+.04*i)+(b.tilt||0),sx:1+sq*.8,sy:1-sq*.8,b})
+  }
+ }
+ return out
+}
+
+// 寻找吸附目标：正在拖动的球是否靠近已有雪人的顶部
+function findSnapTarget(x,y,r,excludeId){
+ let best=null,bestD=1e9;
+ const now=performance.now()/1000;
+ for(const m of snowmen){
+  if(m.id===excludeId||m.balls.length>=4)continue;
+  const lay=layoutBalls(m,now);
+  const top=lay[lay.length-1];
+  const idealX=top.x;
+  const idealY=top.y-top.r*.76-r*.72;
+  const dIdeal=Math.hypot(x-idealX,y-idealY);
+  const dTop=Math.hypot(x-top.x,y-top.y);
+  const thresh=Math.max(46,top.r+r*1.12);
+  if((dIdeal<thresh||dTop<top.r+r*.92)&&dIdeal<bestD){
+   bestD=dIdeal;
+   best={man:m,top,idealX,idealY}
+  }
+ }
+ return best
+}
+
+// 扑簌碎雪粒子
+function spawnBurst(x,y,count,spread=26){
+ for(let i=0;i<count;i++){
+  const a=R()*6.283,sp=18+R()*spread*2.2;
+  bursts.push({
+   x:x+(R()-.5)*spread*.7,
+   y:y+(R()-.5)*spread*.4,
+   vx:Math.cos(a)*sp*.65,
+   vy:Math.sin(a)*sp*.45-22-R()*26,
+   r:1.1+R()*2.1,
+   life:1,
+   dec:.9+R()*.7
+  })
+ }
+ kickMenAnim()
+}
+
+// 在雪地上留下柔和的压雪凹痕与两侧碎雪堆积（用软渐变点印，避免分段圆头叠纹）
+function imprintRollTrack(p1,p2,r){
+ const dx=p2.x-p1.x,dy=p2.y-p1.y,l=Math.hypot(dx,dy);
+ if(l<1.2)return;
+ const nx=-dy/l,ny=dx/l;
+ const rad=Math.max(4.5,r*.64);
+ const steps=Math.max(1,Math.ceil(l/3.5));
+ g.save();
+ for(let i=1;i<=steps;i++){
+  const t=i/steps;
+  const x=p1.x+dx*t,y=p1.y+dy*t;
+  const grd=g.createRadialGradient(x,y,rad*.1,x,y,rad);
+  grd.addColorStop(0,'rgba(136,166,200,.065)');
+  grd.addColorStop(.68,'rgba(154,182,212,.038)');
+  grd.addColorStop(1,'rgba(154,182,212,0)');
+  g.fillStyle=grd;
+  g.beginPath();g.arc(x,y,rad,0,Math.PI*2);g.fill()
+ }
+ // 两侧碎雪堆积与细微雪埂
+ const cnt=Math.max(2,Math.round(l*.72));
+ for(let i=0;i<cnt;i++){
+  const t=R(),sd=R()>.5?1:-1;
+  const off=rad*.86+R()*4.8;
+  const sx=p1.x+dx*t+nx*sd*off,sy=p1.y+dy*t+ny*sd*off;
+  fleck(sx,sy,.4+R()*1.2,R()>.24?'rgba(253,255,255,.88)':'rgba(138,166,198,.36)')
+ }
+ g.restore()
+}
+
+// 绘制单颗雪球（柔和体积光、表面肌理、可选底部接触影）
+function drawBallOn(ctx,x,y,r,b,isBottom,rollAngle=0,sx=1,sy=1){
+ ctx.save();
+ ctx.translate(x,y);
+ ctx.scale(sx,sy);
+ // 接触投影
+ if(isBottom){
+  const sh=ctx.createRadialGradient(r*.32,r*.42,r*.08,r*.32,r*.42,r*1.22);
+  sh.addColorStop(0,'rgba(112,144,182,.34)');
+  sh.addColorStop(.62,'rgba(128,160,196,.12)');
+  sh.addColorStop(1,'rgba(128,160,196,0)');
+  ctx.fillStyle=sh;ctx.beginPath();ctx.ellipse(r*.26,r*.4,r*1.12,r*.84,0,0,Math.PI*2);ctx.fill()
+ }else{
+  const sh=ctx.createRadialGradient(0,r*.58,r*.1,0,r*.58,r*.92);
+  sh.addColorStop(0,'rgba(112,144,182,.26)');
+  sh.addColorStop(1,'rgba(112,144,182,0)');
+  ctx.fillStyle=sh;ctx.beginPath();ctx.ellipse(r*.06,r*.56,r*.88,r*.46,0,0,Math.PI*2);ctx.fill()
+ }
+ // 微微手工揉捏的不规则外轮廓
+ const seed=b.seed;
+ ctx.beginPath();
+ for(let i=0;i<seed.length;i++){
+  const t=i*Math.PI*2/seed.length;
+  const rr=r+seed[i]*r*.055;
+  const px=Math.cos(t)*rr,py=Math.sin(t)*rr*.94;
+  i?ctx.lineTo(px,py):ctx.moveTo(px,py)
+ }
+ ctx.closePath();
+ const body=ctx.createRadialGradient(-r*.34,-r*.34,r*.08,0,0,r*1.08);
+ body.addColorStop(0,'#ffffff');
+ body.addColorStop(.54,'#f4f8fd');
+ body.addColorStop(.86,'#dce7f5');
+ body.addColorStop(1,'#c4d7ec');
+ ctx.fillStyle=body;ctx.fill();
+ ctx.strokeStyle='rgba(255,255,255,.72)';ctx.lineWidth=.9;ctx.stroke();
+ // 表面微雪粒（滚动时会跟着转）
+ ctx.save();ctx.clip();ctx.rotate(rollAngle);
+ for(const sp of b.specks){
+  ctx.fillStyle=sp.light?'rgba(255,255,255,.6)':'rgba(150,178,208,.24)';
+  ctx.beginPath();ctx.arc(Math.cos(sp.a)*r*sp.d,Math.sin(sp.a)*r*sp.d,sp.r,0,Math.PI*2);ctx.fill()
+ }
+ ctx.restore();
+ ctx.restore()
+}
+
+// 预加载手绘毛毡冬日贴纸素材（相对路径兼容线上与本地预览）
+const STICKER_KEYS=[
+ 'hat_santa','hat_beanie','hat_antler','hat_beret',
+ 'scarf_red','scarf_blue','scarf_bell','scarf_holly',
+ 'arms_twig_l','arms_twig_r','arms_mittens_l','arms_mittens_r',
+ 'nose_carrot','prop_candy','prop_cocoa','prop_ginger','prop_tree','prop_gift'
+];
+const ST={};
+for(const k of STICKER_KEYS){
+ const im=new Image();
+ im.onload=()=>{kickMenAnim();if(openCat==='face'&&selectedId)renderTray()};
+ im.src='assets/snowman/'+k+'.png';
+ ST[k]=im
+}
+function drawSticker(ctx,key,cx,cy,w0,rot=0,ax=.5,ay=.5){
+ const im=ST[key];
+ if(!im||!im.complete||!im.naturalWidth)return false;
+ const h0=w0*(im.naturalHeight/im.naturalWidth);
+ ctx.save();
+ ctx.translate(cx,cy);
+ if(rot)ctx.rotate(rot);
+ ctx.drawImage(im,-w0*ax,-h0*ay,w0,h0);
+ ctx.restore();
+ return true
+}
+
+// 五官：雪人脸上和试衣间小图共用同一份画法
+function drawFace(ctx,face,hr){
+ const er=Math.max(1.4,hr*.11);
+ if(face===1){
+  ctx.fillStyle='#3b4a5e';
+  ctx.beginPath();ctx.arc(-hr*.34,-hr*.1,er,0,Math.PI*2);ctx.arc(hr*.34,-hr*.1,er,0,Math.PI*2);ctx.fill();
+  ctx.fillStyle='rgba(255,255,255,.72)';
+  ctx.beginPath();ctx.arc(-hr*.37,-hr*.14,er*.34,0,Math.PI*2);ctx.arc(hr*.31,-hr*.14,er*.34,0,Math.PI*2);ctx.fill();
+  drawSticker(ctx,'nose_carrot',-hr*.06,hr*.2,hr*.6,.08,.1,.5)
+ }else if(face===2){
+  ctx.strokeStyle='#3b4a5e';ctx.lineWidth=Math.max(1.4,hr*.09);ctx.lineCap='round';
+  ctx.beginPath();ctx.arc(-hr*.34,-hr*.02,hr*.14,Math.PI*1.12,Math.PI*1.88);ctx.stroke();
+  ctx.beginPath();ctx.arc(hr*.34,-hr*.02,hr*.14,Math.PI*1.12,Math.PI*1.88);ctx.stroke();
+  drawSticker(ctx,'nose_carrot',-hr*.06,hr*.2,hr*.56,.06,.1,.5)
+ }else if(face===3){
+  ctx.fillStyle='#3b4a5e';
+  ctx.beginPath();ctx.arc(-hr*.28,-hr*.08,er*1.15,0,Math.PI*2);ctx.arc(hr*.28,-hr*.08,er*1.15,0,Math.PI*2);ctx.fill();
+  ctx.strokeStyle='#4c5f76';ctx.lineWidth=Math.max(1.2,hr*.075);ctx.lineCap='round';
+  ctx.beginPath();ctx.moveTo(-hr*.18,hr*.2);ctx.quadraticCurveTo(0,hr*.34,hr*.18,hr*.2);ctx.stroke()
+ }else if(face===4){
+  ctx.fillStyle='#39485a';
+  const gw=hr*.42,gh=hr*.28;
+  for(const x of [-hr*.52,hr*.1]){ctx.beginPath();ctx.moveTo(x,-hr*.2);ctx.lineTo(x+gw,-hr*.2);ctx.quadraticCurveTo(x+gw,-hr*.2+gh,x+gw*.5,-hr*.2+gh);ctx.quadraticCurveTo(x,-hr*.2+gh,x,-hr*.2);ctx.fill()}
+  ctx.strokeStyle='#39485a';ctx.lineWidth=Math.max(1.2,hr*.08);
+  ctx.beginPath();ctx.moveTo(-hr*.14,-hr*.15);ctx.lineTo(hr*.14,-hr*.15);ctx.stroke();
+  drawSticker(ctx,'nose_carrot',-hr*.05,hr*.24,hr*.54,.06,.1,.5)
+ }
+}
+function drawButtons(ctx,x,y,r){
+ const d=Math.max(1.4,r*.085);
+ ctx.fillStyle='#4c5f76';ctx.beginPath();ctx.arc(x,y+r*.08,d,0,Math.PI*2);ctx.arc(x,y+r*.42,d,0,Math.PI*2);ctx.fill()
+}
+function drawBlush(ctx,hr){
+ ctx.fillStyle='rgba(232,132,146,.46)';
+ ctx.beginPath();ctx.ellipse(-hr*.56,hr*.16,hr*.17,hr*.1,0,0,Math.PI*2);ctx.fill();
+ ctx.beginPath();ctx.ellipse(hr*.56,hr*.16,hr*.17,hr*.1,0,0,Math.PI*2);ctx.fill()
+}
+const PROP={candy:.92,cocoa:1.15,ginger:1.2,tree:1.6,gift:1.15};
+function layProps(m,base){
+ const r0=base.r*(m.arms===2?1.34:m.arms?1.04:.86),reach=[r0,r0];
+ let sd=m.sd||(base.x>w*.55?-1:1);
+ return m.deco.filter(k=>PROP[k]).map(k=>{
+  const pw=Math.max(24,base.r*PROP[k]),i=sd>0?1:0;
+  const px=m.portrait?base.x+sd*(reach[i]+pw*.46):Math.max(pw*.5+4,Math.min(w-pw*.5-4,base.x+sd*(reach[i]+pw*.46)));
+  reach[i]+=pw*.9;
+  const o={k,px,pw,py:base.y+base.r*.92,sd};sd*=-1;return o
+ })
+}
+// 绘制雪人配饰（她的手绘冬日贴纸素材）
+function drawAccessories(ctx,m,lay){
+ const head=lay[lay.length-1];
+ const body=lay.length>=2?lay[lay.length-2]:head;
+ const base=lay[0];
+ const hr=head.r,br=body.r;
+
+ // 1. 手臂
+ if(m.arms===1){
+  drawSticker(ctx,'arms_twig_l',body.x-br*.8,body.y+br*.02,br*.92,-.12,.86,.92);
+  drawSticker(ctx,'arms_twig_r',body.x+br*.8,body.y+br*.02,br*.92,.12,.14,.92)
+ }else if(m.arms===2){
+  drawSticker(ctx,'arms_mittens_l',body.x-br*.92,body.y+br*.2,br*.8,-.38,.5,.86);
+  drawSticker(ctx,'arms_mittens_r',body.x+br*.92,body.y+br*.2,br*.8,.38,.5,.86)
+ }
+
+ // 2. 扣子（压在围巾下面）
+ if(m.deco.includes('btn')&&lay.length>=2)drawButtons(ctx,body.x,body.y,br);
+
+ // 3. 围巾
+ if(m.scarf>0){
+  const ny=lay.length>=2?(head.y+hr*.72+body.y-br*.72)/2+1:head.y+hr*.62;
+  const rw=Math.max(hr,Math.min(hr,br)*1.08);
+  if(m.scarf===1)drawSticker(ctx,'scarf_red',head.x,ny+rw*.06,rw*1.96,head.rot*.4,.49,.27);
+  else if(m.scarf===2)drawSticker(ctx,'scarf_blue',head.x,ny+rw*.06,rw*1.92,head.rot*.4,.52,.25);
+  else if(m.scarf===3)drawSticker(ctx,'scarf_bell',head.x,ny+rw*.1,rw*1.36,head.rot*.5,.5,.3);
+  else if(m.scarf===4)drawSticker(ctx,'scarf_holly',head.x,ny+rw*.1,rw*1.1,head.rot*.5,.5,.6)
+ }
+
+ // 4. 脚边小摆件：按挑选顺序左右轮流往外摆，不互相盖住
+ for(const {k,px,py,pw,sd} of layProps(m,base)){
+  ctx.save();ctx.translate(px,py);ctx.scale(1,.3);
+  const sh=ctx.createRadialGradient(0,0,2,0,0,pw*.54);
+  sh.addColorStop(0,'rgba(116,148,186,.34)');sh.addColorStop(1,'rgba(116,148,186,0)');
+  ctx.fillStyle=sh;ctx.beginPath();ctx.arc(0,0,pw*.54,0,Math.PI*2);ctx.fill();ctx.restore();
+  drawSticker(ctx,'prop_'+k,px,py,pw,k==='candy'?sd*.12:0,.5,.97)
+ }
+
+ // 5. 脸与帽子
+ ctx.save();ctx.translate(head.x,head.y);ctx.rotate(head.rot);
+ if(m.deco.includes('blush'))drawBlush(ctx,hr);
+ drawFace(ctx,m.face,hr);
+ if(m.hat===1)drawSticker(ctx,'hat_santa',hr*.08,-hr*.3,hr*2.14,0,.46,.98);
+ else if(m.hat===2)drawSticker(ctx,'hat_beanie',0,-hr*.28,hr*2.02,0,.5,.98);
+ else if(m.hat===3)drawSticker(ctx,'hat_antler',0,-hr*.26,hr*2.5,0,.485,.98);
+ else if(m.hat===4)drawSticker(ctx,'hat_beret',hr*.04,-hr*.36,hr*2.16,-.06,.5,.96);
+ // 下雪时头顶薄积雪
+ if(m.snowCap>.04&&!m.hat){
+  ctx.strokeStyle=`rgba(255,255,255,${Math.min(.92,m.snowCap)})`;
+  ctx.lineWidth=Math.max(2,hr*.18*Math.min(1,m.snowCap));ctx.lineCap='round';
+  ctx.beginPath();ctx.arc(0,0,hr*.92,Math.PI*1.18,Math.PI*1.82);ctx.stroke()
+ }
+ ctx.restore()
+}
+
+function renderMen(nowMs){
+ const dt=Math.min(.05,(nowMs-menLast)/1000||.016);menLast=nowMs;
+ const tNow=nowMs/1000;
+ mg.clearRect(0,0,w,h);
+ let alive=false;
+ if(!snowmanMode){drawItems(mg);menRaf=0;return}
+ // 1. 已放下的雪人
+ for(const m of snowmen){
+  if(m.wobble>0.004){m.wobble*=Math.pow(.04,dt);alive=true}else m.wobble=0;
+  if(falling&&m.snowCap<1){m.snowCap=Math.min(1,m.snowCap+dt*.045);alive=true}
+  const lay=layoutBalls(m,tNow);
+  // 选中态：柔和的雪晕底光
+  if(m.id===selectedId){
+   const b0=lay[0];
+   mg.save();
+   mg.strokeStyle='rgba(124,158,192,.55)';
+   mg.lineWidth=1.6;
+   mg.setLineDash([4,4]);
+   mg.beginPath();mg.ellipse(b0.x,b0.y+b0.r*.22,b0.r*1.38,b0.r*.78,0,0,Math.PI*2);mg.stroke();
+   mg.restore()
+  }
+  for(let i=0;i<lay.length;i++){
+   const p=lay[i];
+   drawBallOn(mg,p.x,p.y,p.r,p.b,i===0,0,p.sx,p.sy)
+  }
+  drawAccessories(mg,m,lay)
+ }
+
+ // 2. 正在滚动/拖动的雪球 + 吸附提示
+ if(activeDrag&&(activeDrag.type==='roll'||activeDrag.type==='move')){
+  alive=true;
+  const d=activeDrag;
+  const snap=findSnapTarget(d.x,d.y,d.r,d.excludeId);
+  if(snap){
+   mg.save();
+   mg.strokeStyle='rgba(131,154,178,.58)';
+   mg.fillStyle='rgba(255,255,255,.32)';
+   mg.lineWidth=1.5;
+   mg.setLineDash([4,4]);
+   mg.beginPath();mg.arc(snap.idealX,snap.idealY,d.r,0,Math.PI*2);mg.fill();mg.stroke();
+   mg.restore()
+  }
+  drawBallOn(mg,d.x,d.y,d.r,d.ball,true,d.rollAngle,1.03,.97)
+ }
+
+ // 3. 扑簌碎雪粒子
+ for(let i=bursts.length-1;i>=0;i--){
+  const p=bursts[i];
+  p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=95*dt;p.life-=p.dec*dt;
+  if(p.life<=0){bursts.splice(i,1);continue}
+  alive=true;
+  mg.fillStyle=`rgba(255,255,255,${p.life*.92})`;
+  mg.beginPath();mg.arc(p.x,p.y,p.r,0,Math.PI*2);mg.fill()
+ }
+
+ if(alive||activeDrag||falling){menRaf=requestAnimationFrame(renderMen)}
+ else{menRaf=0}
+}
+function kickMenAnim(){if(!menRaf){menLast=performance.now();menRaf=requestAnimationFrame(renderMen)}}
+
+function hitSnowman(p){
+ const tNow=performance.now()/1000;
+ for(let i=snowmen.length-1;i>=0;i--){
+  const m=snowmen[i],lay=layoutBalls(m,tNow);
+  const head=lay[lay.length-1],body=lay[lay.length-2]||head;
+  if(m.hat&&Math.abs(p.x-head.x)<head.r*1.18&&p.y<head.y&&p.y>head.y-head.r*2.35)return m;
+  if(m.arms&&Math.abs(p.x-body.x)<body.r*1.55&&Math.abs(p.y-body.y)<body.r*.7)return m;
+  for(const prop of layProps(m,lay[0]))if(Math.abs(p.x-prop.px)<prop.pw*.5&&p.y<prop.py&&p.y>prop.py-prop.pw)return m;
+  for(const b of lay){
+   if(Math.hypot(p.x-b.x,p.y-b.y)<=b.r+10)return m
+  }
+ }
+ return null
+}
+
+const picked=()=>snowmen.find(x=>x.id===selectedId);
+const wears=(m,k,v)=>CAT[k].multi?m[k].includes(v):m[k]===v;
+const thumbBall={seed:Array(28).fill(0),specks:[]};
+function thumb(cat,it){
+ if(it.length>3){const d=document.createElement('span');d.className='pair';for(const n of it.slice(2)){const im=new Image();im.src=ST[n].src;im.alt='';d.append(im)}return d}
+ if(it[2]){const im=new Image();im.src=ST[it[2]].src;im.alt='';return im}
+ const cv=document.createElement('canvas');cv.width=cv.height=138;
+ const x=cv.getContext('2d');x.scale(3,3);
+ drawBallOn(x,23,23,19,thumbBall,false);
+ if(it[0]==='btn')drawButtons(x,23,18,26);
+ else{x.translate(23,23);if(it[0]==='blush')drawBlush(x,19);drawFace(x,it[0]==='blush'?3:it[0],19)}
+ return cv
+}
+function renderTray(){
+ const m=picked(),k=openCat,cat=CAT[k];
+ tray.className=m&&cat?'show c'+cat.cols:'';
+ if(!m||!cat){tray.replaceChildren();return}
+ tray.setAttribute('aria-label','挑'+cat.label);
+ const off=document.createElement('button');
+ off.dataset.v='';off.setAttribute('aria-label','不要'+cat.label);
+ off.innerHTML='<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="m6.500 6.500 11 11"/></svg>不要';
+ tray.replaceChildren(off,...cat.items.map(it=>{
+  const b=document.createElement('button');b.dataset.v=it[0];b.setAttribute('aria-label',it[1]);b.append(thumb(k,it));return b
+ }));
+ markTray()
+}
+function markTray(){
+ const m=picked();if(!m||!CAT[openCat])return;
+ for(const b of tray.children){
+  const it=CAT[openCat].items.find(i=>String(i[0])===b.dataset.v);
+  const on=it?wears(m,openCat,it[0]):CAT[openCat].multi?!m[openCat].length:!m[openCat];
+  b.classList.toggle('on',on);b.setAttribute('aria-pressed',on)
+ }
+}
+// 试衣服时镜头推近，让雪人站在托盘上面不被挡住；完成后退回原样
+let ground=false;
+function focusCam(){
+ // 雪人堆得很靠下时镜头会多抬一点，底下垫同一片雪，不露空白
+ if(!ground){ground=true;snow.toBlob(b=>{if(b)document.body.style.background=`#e7edf5 url(${URL.createObjectURL(b)}) 0 100%/100% auto`})}
+ const m=picked();let tf='';
+ if(m){
+  const lay=layoutBalls({...m,wobble:0},0),top=lay[lay.length-1],b0=lay[0];
+  const y1=top.y-top.r*2.3,y2=b0.y+b0.r*1.15,roof=96,floor=footerEl.getBoundingClientRect().top-8;
+  let xa=b0.x-b0.r*1.5,xb=b0.x+b0.r*1.5;
+  for(const p of layProps(m,b0)){xa=Math.min(xa,p.px-p.pw*.55);xb=Math.max(xb,p.px+p.pw*.55)}
+  const z=Math.max(1,Math.min(1.7,(floor-roof)/(y2-y1),(w-24)/(xb-xa)));
+  const tx=Math.min(0,Math.max(w-w*z,w/2-(xa+xb)/2*z)),ty=Math.min(0,Math.max(h-h*z-(h-floor),(roof+floor)/2-(y1+y2)/2*z));
+  tf=`translate(${tx}px,${ty}px) scale(${z})`
+ }
+ c.style.transform=menC.style.transform=$('air').style.transform=tf
+}
+function syncWardrobeUI(){
+ const m=picked();
+ footerEl.classList.toggle('dressing',!!m);
+ bar.classList.toggle('away',!!m);
+ if(m)wardrobe.querySelectorAll('button[data-acc]').forEach(b=>{
+  const k=b.dataset.acc;if(k==='done')return;
+  b.classList.toggle('has',CAT[k].multi?m[k].length>0:m[k]>0);
+  b.classList.toggle('open',k===openCat);b.setAttribute('aria-expanded',k===openCat)
+ })
+}
+function selectSnowman(m){
+ selectedId=m?m.id:null;
+ if(m&&!openCat)openCat='hat';
+ syncWardrobeUI();renderTray();focusCam();
+ if(m){m.wobble=Math.max(m.wobble,1.55);say('喜欢哪件点哪件')}
+ kickMenAnim()
+}
+wardrobe.addEventListener('click',e=>{
+ const b=e.target.closest('button[data-acc]');if(!b)return;
+ const k=b.dataset.acc;
+ if(k==='done'){collect();return}
+ if(!picked())return;
+ openCat=openCat===k?null:k;
+ syncWardrobeUI();renderTray();focusCam()
+});
+tray.addEventListener('click',e=>{
+ const b=e.target.closest('button');const m=picked();if(!b||!m)return;
+ const k=openCat,cat=CAT[k],it=cat.items.find(i=>String(i[0])===b.dataset.v);
+ if(!it&&(cat.multi?!m[k].length:!m[k]))return;
+ save();
+ if(!it){m[k]=cat.multi?[]:0;say('摘掉了')}
+ else{
+  const had=wears(m,k,it[0]);
+  if(cat.multi)m[k]=had?m[k].filter(v=>v!==it[0]):[...m[k],it[0]];
+  else m[k]=had?0:it[0];
+  say(had?'摘掉了':it[1])
+ }
+ m.wobble=.7;
+ const lay=layoutBalls(m,performance.now()/1000),top=lay[lay.length-1];
+ spawnBurst(top.x,top.y-top.r*.2,7,18);
+ playSnow('pop');
+ syncWardrobeUI();markTray();focusCam();kickMenAnim()
+});
+delBtn.onclick=()=>{
+ if(!selectedId)return;
+ save();
+ snowmen=snowmen.filter(x=>x.id!==selectedId);
+ selectSnowman(null);
+ playSnow('erase');
+ say('已删除 · 可撤销')
+};
+
+// 写字和堆雪人共用原有笔刷，各自保留一份雪面和撤销栈。
+const maker=document.createElement('nav'),actions=document.createElement('nav');
+maker.id='makerBar';maker.hidden=true;
+maker.innerHTML='<button id="leave">‹ 回雪地</button><span>画圈滚动 · 拖到上方</span><button id="clean">重铺</button>';
+actions.id='actions';actions.hidden=true;
+actions.innerHTML='<button id="behind">下移</button><button id="above">上移</button><button id="copyIt">复制</button><button class="red" id="cutIt">删除</button><button class="solid" id="applyIt">完成</button>';
+footerEl.append(maker,actions);
+const libraryBtn=btn('收藏盒','<path d="m3 8 9 5 9-5-9-5-9 5Zm0 4 9 5 9-5M3 16l9 5 9-5"/>');
+libraryBtn.id='library';bM.after(libraryBtn);bM.id='build';
+let noteTimer;
+function notify(s){clearTimeout(noteTimer);$('notice').textContent=s;$('notice').hidden=false;noteTimer=setTimeout(()=>$('notice').hidden=true,2100)}
+const clamp=(a,b,c)=>Math.min(c,Math.max(b,a));
+const pages=[{},{surface:snow,hist:[],tip:'1',label:'雪人小屋',fall:false}];
+const originalTip=$('tip').innerHTML;
+function switchPage(on){
+ if(on===snowmanMode)return;
+ finish();end();path=[];selectItem(null);closeShelf();selectSnowman(null);
+ const current=pages[+snowmanMode],next=pages[+on];
+ const tmp=layer();tmp.getContext('2d').drawImage(c,0,0);
+ Object.assign(current,{surface:tmp,hist:stack.splice(0),tip:$('tip').style.opacity,label:$('count').textContent,fall:falling});
+ if(falling)bS.click();
+ if(raf)cancelAnimationFrame(raf);raf=0;fl=[];k.clearRect(0,0,w,h);
+ snowmanMode=on;activeDrag=null;bursts=[];gesture=null;
+ g.drawImage(next.surface,0,0,w,h);stack.push(...next.hist);next.surface=null;
+ $('tip').innerHTML=on?'<i>Make a little friend.</i>画圈滚雪球，拖到另一颗上面':originalTip;
+ $('tip').style.opacity=next.tip;
+ document.querySelector('.sub').textContent=on?'AYLA · 雪人小屋':'AYLA · 冬日手记';
+ document.body.classList.toggle('making',on);maker.hidden=!on;
+ bM.setAttribute('aria-pressed',String(on));
+ window.winterNav?.setActive(on?'snowman':'draw');
+ $('weather').classList.toggle('on',next.fall);if(next.fall){falling=true;bS.classList.add('on');bS.setAttribute('aria-pressed','true');buildFlakes();last=performance.now();raf=requestAnimationFrame(snowOn);syncWind()}
+ say(next.label);kickMenAnim()
+}
+bM.onclick=()=>switchPage(true);
+$('makeNew').onclick=bM.onclick;
+$('leave').onclick=()=>bringBack();
+$('clean').onclick=()=>$('clear').click();
+// 收藏盒只持久化造型参数，使用原始 PNG 高清重绘，避免本地存储塞满大图。
+const boxKey='ayla.first-snow.collection.1',shelf=$('shelf');
+let saved=[],mode='add',durable=true;
+try{saved=JSON.parse(localStorage.getItem(boxKey)||'[]').filter(v=>v&&v.balls?.length&&Array.isArray(v.deco))}catch{durable=false}
+function persist(){
+ try{localStorage.setItem(boxKey,JSON.stringify(saved));durable=true}
+ catch{durable=false;notify('当前环境仅本次保留，请导出 PNG')}
+}
+const ready=Promise.all(Object.values(ST).map(im=>im.decode?im.decode().catch(()=>{}):new Promise(ok=>{if(im.complete)ok();else{im.addEventListener('load',ok);im.addEventListener('error',ok)}})));
+const sprites=new WeakMap();
+function sprite(model){
+ if(sprites.has(model))return sprites.get(model);
+ const m={...model,x:224,y:350,wobble:0,portrait:true},lay=layoutBalls(m,0);
+ const cv=document.createElement('canvas');cv.width=448*3;cv.height=420*3;
+ const x=cv.getContext('2d',{willReadFrequently:true});x.scale(3,3);
+ lay.forEach((p,i)=>drawBallOn(x,p.x,p.y,p.r,p.b,!i));drawAccessories(x,m,lay);
+ const pixels=x.getImageData(0,0,cv.width,cv.height).data;
+ let l=cv.width,r=0,t=cv.height,b=0;
+ for(let y=0;y<cv.height;y++)for(let j=0;j<cv.width;j++)if(pixels[(y*cv.width+j)*4+3]>1){
+  l=Math.min(l,j);r=Math.max(r,j);t=Math.min(t,y);b=Math.max(b,y)}
+ const png=document.createElement('canvas');png.width=r-l+9;png.height=b-t+9;
+ png.getContext('2d').drawImage(cv,4-l,4-t);cv.width=cv.height=0;
+ sprites.set(model,png);return png
+}
+function download(src,name){const a=document.createElement('a');a.href=src;a.download=name;document.body.append(a);a.click();a.remove()}
+async function collect(){
+ const m=picked();if(!m)return;
+ await ready;if(picked()!==m)return;
+ if(Object.values(ST).some(im=>!im.naturalWidth)){notify('配饰未加载完整，请检查素材目录');return}
+ const design=JSON.parse(JSON.stringify({...m,x:0,y:0,wobble:0,sd:m.sd||1,id:0}));
+ const key=JSON.stringify(design);saved=saved.filter(v=>JSON.stringify(v)!==key);saved.unshift(design);persist();
+ sent.set(m,key);switchPage(false);land(m,design);syncMen();notify(durable?'放到雪地上了，收藏盒里也留了一只':'放到雪地上了 · 仅本次保留')
+}
+// 没点「完成」就回雪地的，也别丢：堆成两球以上的，收好、落到雪地上。同一只没改过就不重复放
+const sent=new WeakMap(),landed=new WeakMap();
+// 同一只回去改了装扮再出来：雪地上那只原地换装，不多出一只
+function land(m,d){
+ const old=landed.get(m),img=sprite(d);
+ if(old&&items.includes(old)){save();const k=old.size/old.img.height;const v={...old,img,ref:{m:d},ratio:img.width/img.height,size:clamp(img.height*k,25,h*.65)};items[items.indexOf(old)]=v;landed.set(m,v);selectItem(v);playSnow('pop')}
+ else{place(img,{m:d});landed.set(m,item)}
+}
+async function bringBack(){
+ const fresh=snowmen.filter(m=>m.balls.length>1).map(m=>({m,d:JSON.parse(JSON.stringify({...m,x:0,y:0,wobble:0,sd:m.sd||1,id:0}))})).filter(o=>sent.get(o.m)!==JSON.stringify(o.d));
+ switchPage(false);if(!fresh.length)return;await ready;
+ for(const{m,d}of fresh){const key=JSON.stringify(d);sent.set(m,key);if(!saved.some(v=>JSON.stringify(v)===key))saved.unshift(d);land(m,d)}
+ persist();syncMen();notify('堆好的雪人跟你一起回来了')
+}
+function closeShelf(fromPop=false){if(shelf.hidden)return;document.body.classList.remove('collecting');shelf.hidden=true;window.winterNav?.popLayer('snowShelf',fromPop)}
+function openShelf(){finish();selectItem(null);mode='add';shelf.hidden=false;document.body.classList.add('collecting');window.winterNav?.pushLayer('snowShelf',()=>closeShelf(true));ready.then(refresh)}
+function refresh(){
+ const remove=mode==='delete',exp=mode==='export';
+ shelf.classList.toggle('removing',remove);$('manage').textContent=remove?'完成':'管理';$('manage').disabled=!saved.length;
+ $('getPng').textContent=exp?'取消导出':'导出透明 PNG';$('getPng').disabled=$('mentree').disabled=!saved.length;
+ shelf.querySelector('strong').textContent=remove?'点选移除':exp?'点选导出':'雪人收藏盒';
+ $('empty').hidden=!!saved.length;$('stock').hidden=mode!=='add';
+ const grid=$('savedGrid');grid.replaceChildren();
+ saved.forEach((v,i)=>{
+  const b=document.createElement('button'),img=new Image();
+  b.setAttribute('aria-label','雪人 '+(i+1));
+  img.src=sprite(v).toDataURL();b.append(img);grid.append(b);
+  b.onclick=()=>{
+   if(remove){if(confirm('从收藏盒移除这只雪人？已布置的雪人会保留。')){saved.splice(i,1);persist();if(!saved.length)mode='add';refresh()}return}
+   if(exp){download(img.src,'First-Snow-'+(i+1)+'.png');return}
+   place(sprite(v),{m:v})
+  }
+ })
+}
+for(const it of CAT.deco.items.filter(it=>it[2])){
+ const b=document.createElement('button');b.setAttribute('aria-label',it[1]);b.append(thumb('deco',it));$('stockGrid').append(b);
+ b.onclick=()=>place(ST[it[2]],{s:it[2]})
+}
+$('manage').onclick=()=>{mode=mode==='delete'?'add':'delete';refresh()};
+$('getPng').onclick=()=>{mode=mode==='export'?'add':'export';refresh()};
+$('shut').onclick=closeShelf;libraryBtn.onclick=openShelf;
+// 写字页的贴纸独立于笔迹，透明图共享，位置和顺序可撤销。
+let items=[],item=null,gesture=null;
+const copyItems=()=>items.map(a=>({...a}));
+let sceneT=0;const later=()=>{clearTimeout(sceneT);sceneT=setTimeout(keepScene,1400)};
+window.onSnowSave=layer=>{later();layer.objects=snowmanMode?cloneMen():copyItems()};
+window.onSnowUndo=layer=>{later();
+ if(snowmanMode){snowmen=layer.objects||[];selectSnowman(null);$('tip').style.opacity=snowmen.length?'0':'1'}
+ else{items=layer.objects||[];selectItem(null)}
+ kickMenAnim()
+};
+function selectItem(v){
+ item=v;actions.hidden=!v;document.body.classList.toggle('pasting',!!v);
+ $('above').disabled=items.indexOf(v)===items.length-1;$('behind').disabled=items.indexOf(v)===0;
+ kickMenAnim()
+}
+function place(img,ref){
+ closeShelf();finish();save();$('tip').style.opacity=0;
+ const ratio=img.width/img.height,z=Math.min(w*.38/ratio,h*.23,180);
+ const v={img,ref,x:w*[.46,.74,.24][items.length%3],y:h*(.46+(items.length%4)*.035),a:0,size:z,ratio};items.push(v);selectItem(v);
+ say('单指移动 · 双指缩放旋转');playSnow('pop')
+}
+function drawItems(ctx,outline=true){
+ for(const v of items){
+  const H=v.size,W=H*v.ratio;
+  ctx.save();ctx.translate(v.x,v.y);ctx.rotate(v.a);ctx.drawImage(v.img,-W/2,-H/2,W,H);ctx.restore()
+ }
+ if(!outline||!item)return;
+ const v=item,H=v.size,W=H*v.ratio;
+ ctx.save();ctx.translate(v.x,v.y);ctx.rotate(v.a);ctx.strokeStyle='#6587ac';ctx.lineWidth=1.4;ctx.setLineDash([4,4]);ctx.strokeRect(-W/2-5,-H/2-5,W+10,H+10);ctx.setLineDash([]);
+ ctx.translate(W/2+5,H/2+5);ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(0,0,13,0,Math.PI*2);ctx.fill();ctx.stroke();
+ ctx.beginPath();ctx.moveTo(-5,-5);ctx.lineTo(5,5);ctx.lineTo(5,-1);ctx.moveTo(5,5);ctx.lineTo(-1,5);ctx.moveTo(-5,1);ctx.lineTo(-5,-5);ctx.lineTo(1,-5);ctx.stroke();ctx.restore()
+}
+function edit(fn){if(!item)return;finish();save();fn();selectItem(item)}
+for(const [id,step] of [['above',1],['behind',-1]])$(id).onclick=()=>edit(()=>{
+ const i=items.indexOf(item);items.splice(i,1);items.splice(i+step,0,item)
+});
+$('copyIt').onclick=()=>edit(()=>{item={...item,x:clamp(item.x+30,22,w-28),y:clamp(item.y+24,38,h-120)};items.push(item)});
+$('cutIt').onclick=()=>edit(()=>{items.splice(items.indexOf(item),1);item=null;say('已移除装饰')});
+$('applyIt').onclick=()=>{selectItem(null);say('继续写字')};
+function pointIn(p,v){
+ const dx=p.x-v.x,dy=p.y-v.y,c=Math.cos(v.a),s=Math.sin(v.a);
+ return {x:c*dx+s*dy,y:c*dy-s*dx}
+}
+function hitItem(p){
+ for(let i=items.length-1;i>=0;i--){
+ const v=items[i],q=pointIn(p,v);
+ if(Math.abs(q.x)<v.size*v.ratio/2+5&&Math.abs(q.y)<v.size/2+5)return v
+ }}
+function contacts(e){const rect=c.getBoundingClientRect();return Array.from(e.touches||[e],t=>({x:(t.clientX-rect.left)*w/rect.width,y:(t.clientY-rect.top)*h/rect.height}))}
+function vector(ps,handle){
+ const a=ps[0],b=handle?item:ps[1];
+ if(!b)return {...a,d:1,angle:0};
+ return {x:handle?b.x:(a.x+b.x)/2,y:handle?b.y:(a.y+b.y)/2,d:Math.max(3,Math.hypot(a.x-b.x,a.y-b.y)),angle:Math.atan2(a.y-b.y,a.x-b.x)}
+}
+function absorb(e){if(e.cancelable)e.preventDefault();e.stopImmediatePropagation()}
+function beginItem(e){
+ if(e.target!==c)return;
+ if(snowmanMode){if(e.touches?.length>1)absorb(e);return}
+ if(!shelf.hidden){absorb(e);closeShelf();return}
+ const ps=contacts(e),p=ps[0],local=item&&pointIn(p,item);
+ const handle=!!item&&ps.length===1&&Math.hypot(local.x-item.size*item.ratio/2-5,local.y-item.size/2-5)<22;
+ const v=handle||ps.length>1?item:hitItem(p);
+ if(!v&&!item&&!gesture){if(ps.length>1)absorb(e);return}
+ absorb(e);finish();
+ if(!v){gesture=null;selectItem(null);return}
+ selectItem(v);gesture={handle,start:vector(ps,handle),v:{...v},changed:gesture?.changed||false}
+}
+function moveItem(e){
+ if(!gesture||!item)return;absorb(e);
+ const d=gesture,u=vector(contacts(e),d.handle),a=d.start,o=d.v;
+ if(!d.changed){if(Math.hypot(u.x-a.x,u.y-a.y)<2&&Math.abs(u.d-a.d)<2&&Math.abs(u.angle-a.angle)<.03)return;save();d.changed=true}
+ item.size=clamp(o.size*u.d/a.d,Math.max(25,25/o.ratio),Math.min(w*.85/o.ratio,h*.65));
+ const z=item.size/o.size,delta=u.angle-a.angle;
+ item.a=o.a+delta;
+ const x=o.x-a.x,y=o.y-a.y;
+ item.x=clamp(u.x+z*(x*Math.cos(delta)-y*Math.sin(delta)),18,w-18);
+ item.y=clamp(u.y+z*(x*Math.sin(delta)+y*Math.cos(delta)),26,h-72);
+ kickMenAnim()
+}
+function endItem(e){
+ if(!gesture)return;absorb(e);
+ if(e.touches?.length&&item){gesture={handle:false,start:vector(contacts(e),false),v:{...item},changed:gesture.changed}}
+ else gesture=null
+}
+for(const [names,fn] of [[['touchstart','mousedown'],beginItem],[['touchmove','mousemove'],moveItem],[['mouseup','touchend','touchcancel'],endItem]])
+ for(const name of names)window.addEventListener(name,fn,{capture:true,passive:false});
+window.addEventListener('blur',()=>{gesture=null;activeDrag=null});
+
+// 抢在原来的监听之前：拦截堆雪人（滚雪球/堆叠/点击装扮）、触发踩雪声、把没走完的脚印落完
+let sfxDist=0,sfxLast=null;
+function s0(e){
+ if(e.target!==c)return;
+ ensureAudio();
+ if(snowmanMode){
+  if(e.cancelable)e.preventDefault();
+  e.stopPropagation();
+  $('tip').style.opacity=0;
+  finish();
+  const p=pos(e);
+  const hit=hitSnowman(p);
+  if(hit){
+   // 按在已有雪人上：短点切换装扮；若是单球且拖动超过阈值，则拖去堆叠
+   activeDrag={type:'hit',man:hit,start:p,last:p,moved:false,excludeId:hit.id,x:hit.x,y:hit.y,r:hit.balls[0].r,ball:hit.balls[0],rollAngle:0};
+   return
+  }
+  // 正在试衣服时点空白处：先收起试衣间
+  if(selectedId){selectSnowman(null);say('继续堆雪人');return}
+  // 空白处按下：开始画圈/拖动滚新雪球
+  save();
+  activeDrag={
+   type:'roll',start:p,last:p,x:p.x,y:p.y,r:7,travel:0,rollAngle:0,sfxAcc:0,excludeId:-1,
+   ball:{r:7,dx:0,tilt:0,seed:makeSeed(),specks:makeSpecks()}
+  };
+  playSnow('roll');
+  kickMenAnim();
+  return
+ }
+ if(source)return;
+ finish();
+ const p=pos(e);
+ sfxLast=p;sfxDist=0;
+ if(tool==='paw')playSnow('paw');
+ else playSnow(tool);
+ path=tool==='paw'&&follow?[p]:[]
+}
+function m0(e){
+ if(snowmanMode){
+  if(!activeDrag)return;
+  if(e.cancelable)e.preventDefault();
+  if(e.touches?.length>1)return;
+  const p=pos(e),d=activeDrag;
+  const dl=Math.hypot(p.x-d.last.x,p.y-d.last.y);
+  if(dl<.8)return;
+  if(d.type==='hit'){
+   if(Math.hypot(p.x-d.start.x,p.y-d.start.y)>7){
+    if(d.man.balls.length>1||d.man.hat||d.man.scarf||d.man.arms||d.man.deco.length||d.man.face){
+     save();d.type='whole';d.ox=d.man.x-d.start.x;d.oy=d.man.y-d.start.y;
+     d.man.sd=d.man.sd||(d.man.x>w*.55?-1:1);
+     snowmen=snowmen.filter(m=>m!==d.man);snowmen.push(d.man)
+    }else{
+    // 单球拖动去堆叠
+    save();
+    snowmen=snowmen.filter(x=>x.id!==d.man.id);
+    if(selectedId===d.man.id)selectSnowman(null);
+    d.type='move';d.x=p.x;d.y=p.y;d.last=p;d.sfxAcc=0;
+    kickMenAnim()
+   }
+   }else return
+  }
+  if(d.type==='whole'){
+   const m=d.man,top=layoutBalls(m,0).slice(-1)[0],margin=Math.max(...m.balls.map(b=>b.r));
+   m.x=clamp(p.x+d.ox,margin,w-margin);
+   m.y=clamp(p.y+d.oy,m.y-top.y+top.r*(m.hat?2.15:1),h-105-m.balls[0].r);
+   kickMenAnim();return
+  }
+  if(d.type==='roll'){
+   d.travel+=dl;
+   d.r=Math.min(36,7+Math.pow(d.travel,.72)*.58);
+   d.ball.r=d.r;
+   d.rollAngle+=dl/Math.max(10,d.r);
+   imprintRollTrack(d.last,p,d.r);
+   d.x=p.x;d.y=p.y;d.last=p;
+   d.sfxAcc+=dl;
+   if(d.sfxAcc>22){d.sfxAcc=0;playSnow('roll')}
+   kickMenAnim()
+  }else if(d.type==='move'){
+   d.rollAngle+=dl/Math.max(10,d.r);
+   imprintRollTrack(d.last,p,d.r*.85);
+   d.x=p.x;d.y=p.y;d.last=p;
+   d.sfxAcc+=dl;
+   if(d.sfxAcc>26){d.sfxAcc=0;playSnow('roll')}
+   kickMenAnim()
+  }
+  return
+ }
+ if(!source||(source==='touch'&&!e.touches))return;
+ const p=pos(e);
+ if(sfxLast){
+  const dl=Math.hypot(p.x-sfxLast.x,p.y-sfxLast.y);
+  sfxDist+=dl;sfxLast=p;
+  const stepGap=tool==='paw'?42:tool==='erase'?28:24;
+  if(sfxDist>=stepGap){sfxDist%=stepGap;playSnow(tool)}
+ }
+ if(!path.length)return;
+ const q=path[path.length-1];
+ if(Math.hypot(p.x-q.x,p.y-q.y)>2)path.push(p)
+}
+function e0(e){
+ if(snowmanMode&&e?.touches?.length)return;
+ if(snowmanMode){
+  if(!activeDrag)return;
+  const d=activeDrag;activeDrag=null;
+  if(d.type==='whole'){d.man.wobble=1;kickMenAnim();if(selectedId)focusCam();say('位置调好了');return}
+  if(d.type==='hit'){
+   d.man.wobble=1.55;
+   selectSnowman(selectedId===d.man.id?null:d.man);
+   return
+  }
+  const ball={r:Math.max(10,d.r),dx:(R()-.5)*4,tilt:(R()-.5)*.16,seed:d.ball.seed,specks:d.ball.specks};
+  const snap=findSnapTarget(d.x,d.y,ball.r,d.excludeId);
+  if(snap){
+   const m=snap.man;
+   m.balls.push(ball);
+   // 第一次叠成两球时默认给上经典小五官，方便立刻看出是只小雪人，再点还能自由换
+   if(m.balls.length===2&&!m.face&&!m.scarf&&!m.hat){m.face=1}
+   m.wobble=1.35;
+   if(navigator.vibrate)navigator.vibrate(18);
+   spawnBurst(snap.idealX,snap.idealY+ball.r*.45,16,ball.r+10);
+   playSnow('stack');
+   const bigHead=m.balls.length>=2&&ball.r>m.balls[m.balls.length-2].r*1.08;
+   say(bigHead?'大头笨蛋雪人叠好了，点它装扮':m.balls.length===2?'叠好了，点雪人换装扮':'叠了 '+m.balls.length+' 层，点它装扮');
+   kickMenAnim()
+  }else{
+   const nm={id:nextManId++,sd:d.x>w*.55?-1:1,x:d.x,y:d.y,balls:[ball],face:0,scarf:0,hat:0,arms:0,deco:[],wobble:1.05,snowCap:0};
+   snowmen.push(nm);
+   spawnBurst(d.x,d.y+ball.r*.35,8,ball.r);
+   playSnow('ball');
+   say('雪球滚好了，再滚一个叠上去');
+   kickMenAnim()
+  }
+  return
+ }
+ sfxLast=null;sfxDist=0;
+ if(path.length>1&&source){let l=0;for(let i=1;i<path.length;i++)l+=Math.hypot(path[i].x-path[i-1].x,path[i].y-path[i-1].y);if(l>80)plan()}
+ path=[]
+}
+for(const [t,f] of [['touchstart',s0],['mousedown',s0]])window.addEventListener(t,f,{capture:true,passive:false});
+for(const [t,f] of [['touchmove',m0],['mousemove',m0],['touchend',e0],['touchcancel',e0],['mouseup',e0]])window.addEventListener(t,f,{capture:true,passive:false});
+$('undo').addEventListener('click',()=>{drop();gesture=null},true);
+$('clear').addEventListener('click',()=>{
+ drop();end();save();g.drawImage(snow,0,0,w,h);
+ if(snowmanMode){snowmen=[];selectSnowman(null)}else{items=[];selectItem(null)}
+ $('tip').style.opacity=0;say('铺好了新雪');kickMenAnim()
+},true);
+$('clear').onclick=null;
+// 下雪：清透轻盈的小雪粒缓缓飘落，脚印随雪慢慢变浅
+const bS=btn('下雪','<path d="M12 3v18M4.200 7.500l15.600 9M19.800 7.500l-15.600 9M9.500 4.500 12 7l2.500-2.500M9.500 19.500 12 17l2.500 2.500"/>');
+const air=$('air'),k=air.getContext('2d'),q=Math.min(2,devicePixelRatio||1);air.width=w*q;air.height=h*q;k.scale(q,q);
+const reduceMotion=matchMedia('(prefers-reduced-motion:reduce)').matches;
+// 预渲染一枚柔光纯白小雪点（边缘带极轻冰蓝光晕，不脏不闷，在浅雪地上干净透亮）
+const dot=document.createElement('canvas');dot.width=dot.height=32;
+const dg=dot.getContext('2d');
+const grd=dg.createRadialGradient(16,16,0,16,16,15);
+grd.addColorStop(0,'rgba(255,255,255,1)');
+grd.addColorStop(.38,'rgba(255,255,255,.94)');
+grd.addColorStop(.62,'rgba(220,236,252,.42)');
+grd.addColorStop(1,'rgba(200,224,248,0)');
+dg.fillStyle=grd;dg.fillRect(0,0,32,32);
+let falling=false,fl=[],raf=0,last=0,softDue=0;
+function buildFlakes(){
+ const count=reduceMotion?55:Math.min(200,Math.max(130,Math.round(w/2.2)));
+ fl=Array.from({length:count},()=>({
+  x:R()*w,
+  y:R()*h-h*.15,
+  r:.9+R()*2.6,
+  sp:26+R()*54,
+  drift:.35+R()*1.35,
+  phase:R()*6.283,
+  o:.45+R()*.55
+ }))
+}
+function snowOn(now){
+ const dt=Math.min(.05,(now-last)/1000);last=now;
+ k.clearRect(0,0,w,h);
+ for(let i=fl.length-1;i>=0;i--){
+  const f=fl[i];
+  f.y+=f.sp*dt*(reduceMotion?.5:1.15);
+  f.x+=(Math.sin(now/1400+f.phase)*f.drift*18+14)*dt;
+  if(f.y>h+10){
+   if(falling){f.y=-10;f.x=R()*w}
+   else{fl.splice(i,1);continue}
+  }
+  if(f.x>w+10)f.x=-10;
+  if(f.x<-10)f.x=w+10;
+  const sz=f.r*4.6;
+  k.globalAlpha=f.o;
+  k.drawImage(dot,f.x-sz/2,f.y-sz/2,sz,sz)
+ }
+ k.globalAlpha=1;
+ if(!source&&falling&&(softDue+=dt)>.14){
+  softDue=0;
+  g.save();g.globalAlpha=.075;g.drawImage(snow,0,0,w,h);g.restore()
+ }
+ if(falling||fl.length){raf=requestAnimationFrame(snowOn)}
+ else{raf=0;k.clearRect(0,0,w,h)}
+}
+bS.setAttribute('aria-pressed','false');
+bS.onclick=()=>{
+ falling=!falling;bS.classList.toggle('on',falling);bS.setAttribute('aria-pressed',falling);
+ say(falling?'下雪了':'雪停了');
+ syncWind();
+ if(falling){
+  finish();save();
+  if(!raf){buildFlakes();last=performance.now();raf=requestAnimationFrame(snowOn)}
+  kickMenAnim()
+ }
+};
+// 存图（把雪地、雪人与此刻飘着的雪合在一张图里）
+const bP=btn('存图','<path d="M12 3v11M7.500 10l4.500 4.500L16.500 10M4 16v4h16v-4"/>'),pic=$('pic');
+const weather=document.createElement('button');weather.id='weather';weather.setAttribute('aria-label','小屋下雪');weather.innerHTML=bS.innerHTML;
+weather.onclick=()=>{bS.click();weather.classList.toggle('on',falling)};
+maker.insertBefore(weather,$('clean'));
+// 输出成片时跳过选择框及 UI，保留同一帧飘雪
+pic.innerHTML='<img alt="雪地上的画"><div id="shots"><button id="plain">原图</button><button id="instant" class="solid">拍立得</button><button id="tocard">加边框</button><button id="back">关闭</button></div><div class="pic-acts"><button id="saveWork">存入我的作品</button><button id="totree">收好去包装</button></div><a download="First-Snow.png">保存图片</a><span>也可以长按图片保存</span>';
+const preview=pic.querySelector('img'),link=pic.querySelector('a');
+let photo,framed;
+function showFrame(frame){
+ const out=framed=document.createElement('canvas'),border=frame?Math.round(W*.055):0;
+ out.width=W+2*border;out.height=H+(frame?border+Math.round(W*.21):0);
+ const ctx=out.getContext('2d');ctx.fillStyle='#fffefa';ctx.fillRect(0,0,out.width,out.height);
+ ctx.drawImage(photo,border,border);
+ if(frame){
+  ctx.fillStyle='#5d7692';ctx.font='italic '+Math.round(W*.065)+'px Georgia,serif';
+  ctx.fillText('First Snow',border,H+border+W*.127);
+  ctx.textAlign='right';ctx.font=Math.round(W*.028)+'px Georgia,serif';
+  const d=new Date();ctx.fillText([d.getFullYear(),d.getMonth()+1,d.getDate()].map(v=>String(v).padStart(2,'0')).join('  /  '),W+border,H+border+W*.12)
+ }
+ $('plain').classList.toggle('solid',!frame);$('instant').classList.toggle('solid',frame);
+ link.removeAttribute('href')
+ out.toBlob(b=>{if(!b||framed!==out)return
+ if(preview.src.startsWith('blob:'))URL.revokeObjectURL(preview.src)
+ link.href=preview.src=URL.createObjectURL(b)
+ },'image/png')
+}
+function closePic(fromPop=false){if(pic.style.display!=='flex')return;pic.style.display='none';photo=null;window.winterNav?.popLayer('snowPic',fromPop)}
+bP.onclick=()=>{
+ finish();photo=layer();const og=photo.getContext('2d');og.drawImage(c,0,0);
+ og.save();og.scale(W/w,H/h);drawItems(og,false);og.restore();
+ if(raf)og.drawImage(air,0,0,W,H);
+ showFrame(true);pic.style.display='flex';
+ window.winterNav?.pushLayer('snowPic',()=>closePic(true));
+};
+$('plain').onclick=()=>showFrame(false);$('instant').onclick=()=>showFrame(true);
+$('back').onclick=()=>closePic();
+// 右侧一排碍着写字：雪人、存图挪到撤销旁边，剩下的收进「更多」
+{const row=$('undo').parentElement,more=document.createElement('button');more.id='more';more.className='x';more.setAttribute('aria-label','更多');more.setAttribute('aria-expanded','false');more.innerHTML='<svg viewBox="0 0 24 24"><circle cx="6" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="18" cy="12" r="1"/></svg>';
+ bP.id='shoot';row.append(bM,bP,more);
+ for(const b of bar.children){const t=document.createElement('span');t.textContent=b.getAttribute('aria-label');b.append(t)}
+ const open=v=>{bar.classList.toggle('open',v);more.classList.toggle('on',v);more.setAttribute('aria-expanded',v)};
+ more.onclick=()=>open(!bar.classList.contains('open'));libraryBtn.addEventListener('click',()=>open(false));
+ let back=0;const quiet=()=>{open(false);clearTimeout(back);if(!snowmanMode&&!item)document.body.classList.add('drawing')},loud=()=>{clearTimeout(back);back=setTimeout(()=>document.body.classList.remove('drawing'),450)};
+ for(const n of['touchstart','mousedown'])window.addEventListener(n,e=>{if(e.target===c)quiet()},{capture:true,passive:true});
+ for(const n of['touchend','touchcancel','mouseup'])window.addEventListener(n,loud,{capture:true,passive:true})}
+// 12-24 冬日手记的一条线：雪地写字、堆雪人 → 拍立得 → 圣诞树（snow-album.js 存在这台设备里）
+const A=window.snowAlbum;
+// 去别处之前：没点完成的雪人带回来，雪地存好，再拍一张当下的样子给拍立得那边用
+async function snap(){if(!stack.length&&!items.length)return;const o=layer(),q=o.getContext('2d');q.drawImage(snowmanMode?pages[0].surface:c,0,0);q.save();q.scale(W/w,H/h);drawItems(q,false);q.restore();await A.put('snap',await A.png(o,'image/jpeg',.93))}
+window.winterLeave=async()=>{finish();if(snowmanMode)await bringBack();selectItem(null);await keepScene();await snap();await syncMen()};
+async function keepScene(){
+ clearTimeout(sceneT);if(source||gesture){later();return}
+ const from=snowmanMode?pages[0].surface:c;if(!from)return;
+ try{const b=await A.png(from,'image/jpeg',.92);await A.put('scene',{b,w,h,items:items.filter(v=>v.ref).map(v=>({ref:v.ref,x:v.x/w,y:v.y/h,a:v.a,size:v.size/h})),at:Date.now()})}catch{}
+}
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&sceneT)keepScene()});
+(async()=>{try{const v=await A.get('scene');if(!v||Math.abs(v.w/v.h-w/h)>.03)return;const u=URL.createObjectURL(v.b),im=new Image();im.src=u;await im.decode();await ready;
+ if(stack.length||source||snowmanMode)return;
+ g.drawImage(im,0,0,w,h);URL.revokeObjectURL(u);$('tip').style.opacity=0;
+ items=v.items.map(o=>{const img=o.ref.m?sprite(o.ref.m):ST[o.ref.s];return img&&img.width?{img,ref:o.ref,x:o.x*w,y:o.y*h,a:o.a,size:o.size*h,ratio:img.width/img.height}:null}).filter(Boolean);kickMenAnim();say('上回的雪还在')
+}catch{}})();
+const syncMen=()=>ready.then(()=>A.men(saved,sprite)).catch(()=>{});
+async function carry(b,text,fn){if(b.disabled)return;const t=b.textContent;b.disabled=true;b.textContent=text;try{await fn()}catch(e){notify('没收好，再点一次')}finally{b.disabled=false;b.textContent=t}}
+$('tocard').onclick=()=>photo&&carry($('tocard'),'带过去…',async()=>{await keepScene();await snap();await A.put('photo',await A.png(photo,'image/jpeg',.94));window.winterNav.go('card.html')});
+$('saveWork').onclick=()=>photo&&carry($('saveWork'),'保存中…',async()=>{await keepScene();await snap();
+ const id=await A.add('polaroid',await A.png(framed,'image/jpeg',.92));await syncMen();closePic();
+ window.winterNav.toast('已存入我的作品','去包装',()=>window.winterNav.go('our-tree.html?new='+id))});
+$('totree').onclick=()=>photo&&carry($('totree'),'收着…',async()=>{await keepScene();await snap();
+ const id=await A.add('polaroid',await A.png(framed,'image/jpeg',.92));await syncMen();window.winterNav.go('our-tree.html?new='+id)});
+$('mentree').onclick=()=>carry($('mentree'),'带过去…',async()=>{await keepScene();await syncMen();window.winterNav.go('our-tree.html?tab=man')});
+
+// URL 参数入口：?mode=snowman 直接进堆雪人；?from=card 显示补画后替换拍立得照片浮条
+const FQ=new URLSearchParams(location.search);
+if(FQ.get('mode')==='snowman'){setTimeout(()=>switchPage(true),40)}
+if(FQ.get('from')==='card'){
+ const bar2=document.createElement('div');bar2.id='redrawBar';
+ bar2.innerHTML='<span>补画好了可替换拍立得照片</span><button id="rdUse" type="button" class="solid">替换照片</button><button id="rdBack" type="button">返回</button>';
+ document.body.append(bar2);
+ const backCardUrl=(replace)=>{
+  const q=new URLSearchParams();
+  if(FQ.get('fromWrap'))q.set('from','wrap');
+  if(FQ.get('editCard'))q.set('edit',FQ.get('editCard'));
+  if(replace)q.set('replace','snow');
+  return'card.html'+(q.toString()?'?'+q.toString():'');
+ };
+ $('rdUse').onclick=async()=>{
+  finish();if(snowmanMode)await bringBack();selectItem(null);await keepScene();
+  const o=layer(),q=o.getContext('2d');q.drawImage(c,0,0);q.save();q.scale(W/w,H/h);drawItems(q,false);q.restore();
+  await A.put('snap',await A.png(o,'image/jpeg',.93));
+  await window.winterNav.go(backCardUrl(true),{skipTrail:true});
+ };
+ $('rdBack').onclick=()=>window.winterNav.go(backCardUrl(false),{skipTrail:true});
+}
+
+window.winterMenuSelect=async(k)=>{
+ if(k==='draw'){if(snowmanMode)await bringBack();closeShelf();closePic();window.winterNav.setActive('draw');return true}
+ if(k==='snowman'){closeShelf();closePic();switchPage(true);return true}
+ return false;
+};
+window.winterNav?.onStepBack(async()=>{
+ if(item){selectItem(null);return true}
+ if(snowmanMode){await bringBack();return true}
+ return false;
+});
+
+})();
+</script>
+<style>
+header{top:calc(14px + env(safe-area-inset-top))!important;left:68px!important;right:18px!important}
+#notice{top:calc(68px + env(safe-area-inset-top))!important}
+.pic-acts{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+#saveWork{width:auto!important;height:48px;padding:0 20px;border-radius:24px;background:#fff!important;color:#33475f!important;font-size:14.5px;white-space:nowrap}
+#redrawBar{position:fixed;z-index:15;left:50%;top:calc(68px + env(safe-area-inset-top));transform:translateX(-50%);display:flex;align-items:center;gap:8px;padding:6px 8px 6px 14px;border-radius:24px;background:rgba(255,255,255,.94);color:#2d455e;box-shadow:0 6px 20px rgba(42,64,92,.18);font-size:13px;max-width:calc(100vw - 24px);backdrop-filter:blur(12px)}
+#redrawBar button{width:auto;height:34px;padding:0 12px;border-radius:17px;background:#e8eff7;color:#2d455e;font-size:13px;white-space:nowrap}
+#redrawBar button.solid{background:#b4232f;color:#fff}
+</style>

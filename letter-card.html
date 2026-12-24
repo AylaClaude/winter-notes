@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><style>@view-transition{navigation:auto}</style>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>圣诞贺卡 · Ayla 冬日手记</title>
+<style>
+@font-face{font-family:Zhuque;src:url(fonts/ZhuqueFangsong-Regular.woff2) format('woff2');font-display:swap}
+@font-face{font-family:SysSong;src:local("Songti SC"),local("STSongti-SC-Regular"),local("STSong"),local("SimSun"),local("Noto Serif CJK SC"),local("Source Han Serif SC")}
+:root{--top:env(safe-area-inset-top,0px);--bot:env(safe-area-inset-bottom,0px);--red:#b4232f}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+html,body{margin:0;min-height:100%;background:#dfe7f1;color:#33475f;font:15px/1.4 -apple-system,"PingFang SC","Noto Sans SC",sans-serif}
+body{padding:calc(72px + var(--top)) 18px calc(196px + var(--bot))}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;touch-action:manipulation;transition:transform .1s ease,opacity .12s}
+button:active{opacity:.6;transform:scale(.95)}button:disabled{opacity:.4}
+header{position:fixed;z-index:3;top:0;left:0;right:0;height:calc(66px + var(--top));padding:calc(14px + var(--top)) 14px 4px 66px;display:flex;justify-content:space-between;align-items:center;background:#dfe7f1}
+header button{height:40px;min-width:44px;padding:0 13px;font-size:14px;border-radius:20px;background:rgba(255,255,255,.78);color:#2b4159;box-shadow:0 2px 8px rgba(46,68,94,.08)}
+header span{display:flex;align-items:center;gap:7px}
+#home{background:rgba(255,255,255,.52);border:1px solid rgba(51,71,95,.18);color:#425870;box-shadow:none}
+#keep{background:var(--red);color:#fff;font-weight:600;box-shadow:0 3px 10px rgba(180,35,47,.24)}
+#card{position:relative;max-width:480px;margin:0 auto;aspect-ratio:4/5;box-shadow:0 2px 5px #3d597a26,0 12px 30px #3d597a2e;background:#fff}
+#card>img{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none}
+.t{position:absolute;margin:0;padding:0;border:0;border-radius:0;outline:0;background:none;resize:none;overflow:hidden;white-space:pre-wrap;overflow-wrap:anywhere;letter-spacing:.02em}
+#tx{-webkit-appearance:none}#tx::placeholder{color:currentColor;opacity:.45}
+#mir{visibility:hidden;pointer-events:none;height:auto!important}
+footer{position:fixed;z-index:3;left:0;right:0;bottom:0;background:#fff;border-radius:22px 22px 0 0;padding:14px 16px calc(14px + var(--bot));box-shadow:0 -6px 26px #3d597a24}
+#tpl{display:flex;gap:12px;justify-content:center}
+#tpl button{width:72px;height:90px;border-radius:6px;overflow:hidden;box-shadow:0 0 0 1px #33475f24}
+#tpl img{width:100%;height:100%;display:block}
+#tpl .on{box-shadow:0 0 0 2px #fff,0 0 0 4.5px var(--red)}
+#opt{display:flex;gap:8px;justify-content:center;margin-top:12px}
+#opt button{height:44px;padding:0 clamp(6px,2.7vw,14px);border-radius:22px;background:#edf1f6;white-space:nowrap}
+#opt .on{background:#7f97b1;color:#fff}
+#note{position:fixed;z-index:24;left:50%;top:calc(68px + var(--top) + var(--shift,0px));transform:translateX(-50%);background:#33475f;color:#fff;border-radius:20px;padding:9px 16px;font-size:14px;max-width:92vw;pointer-events:none;text-align:center}
+#out{position:fixed;inset:0;z-index:26;background:#dfe7f1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:20px}
+#out img{max-width:100%;max-height:74vh;box-shadow:0 8px 26px #3d597a33}#out div{display:flex;gap:10px}#out button{height:48px;padding:0 24px;border-radius:24px;background:#fff}
+body.typing footer{display:none}
+body.typing header{top:var(--shift,0px)}
+body.typing{padding-bottom:calc(70px + var(--keyboard,0px))}
+#tx{scroll-margin:76px 0}
+@media(max-width:365px){#opt{gap:4px}#opt button{padding:0 6px;font-size:14px}#tpl button{width:60px;height:75px}}
+</style>
+</head>
+<body>
+<header>
+ <span><button id="goBack" type="button">返回</button><button id="home" type="button">清空</button></span>
+ <span><button id="save" type="button">存图</button><button id="keep" type="button">收好</button></span>
+</header>
+<main id="card"><img id="bg" alt=""><textarea id="tx" class="t" maxlength="600" placeholder="在这儿写字" aria-label="贺卡正文" autocapitalize="off" spellcheck="false"></textarea><div id="mir" class="t" aria-hidden="true"></div></main>
+<footer><div id="tpl"></div><div id="opt"></div></footer>
+<div id="note" hidden></div>
+<div id="out" hidden role="dialog" aria-label="写好的贺卡"><img id="res" alt="写好的贺卡"><span>长按图片也能存</span><div><button id="share" type="button">存图</button><button id="back" type="button">关闭</button></div></div>
+<script src="snow-album.js?v=4"></script>
+<script src="winter-nav.js?v=6"></script>
+<script>
+'use strict';
+const $=i=>document.getElementById(i),KEY='lettercard.v1',CW=800;
+const Q=new URLSearchParams(location.search);
+const EDIT=Q.get('edit'),FROM=Q.get('from');
+if(FROM==='wrap'){$('goBack').textContent='回礼盒';$('keep').textContent='选这张'}
+else if(FROM==='tree'){$('goBack').textContent='回圣诞树'}
+else if(EDIT){$('goBack').textContent='回作品';$('keep').textContent='保存修改'}
+
+const TPL=[[322,436,'#19523d'],[284,456,'#743123'],[314,420,'#203b66'],[312,414,'#821938']],X=116,WW=568;
+const F={楷体:'"Kaiti SC",STKaiti,KaiTi,Zhuque,serif',仿宋:'Zhuque,"Songti SC",serif',宋体:'SysSong,"Songti SC",serif'};
+let S={n:0,tx:'',f:'楷体',al:'left'};try{Object.assign(S,JSON.parse(localStorage.getItem(KEY)||'{}'))}catch{}if(!TPL[S.n])S.n=0;
+const now=new Date(),D=[now.getDate(),now.getMonth()+1].map(v=>String(v).padStart(2,'0')).join(' · ')+' · '+now.getFullYear(),src=[];
+const tx=$('tx'),mir=$('mir');let size=34,nt,keepTimer=0;
+const note=t=>{$('note').textContent=t;$('note').hidden=false;clearTimeout(nt);nt=setTimeout(()=>$('note').hidden=true,2200)};
+const keepNow=()=>{clearTimeout(keepTimer);if(EDIT)return;try{localStorage.setItem(KEY,JSON.stringify(S))}catch{}};
+const keep=()=>{if(EDIT)return;clearTimeout(keepTimer);keepTimer=setTimeout(keepNow,160)};
+
+function lay(){
+ const k=$('card').clientWidth/CW,[y,h,ink]=TPL[S.n];
+ for(const e of[tx,mir]){Object.assign(e.style,{left:X*k+'px',top:y*k+'px',width:WW*k+'px',height:h*k+'px',color:ink,fontFamily:F[S.f],textAlign:S.al})}
+ mir.textContent=(S.tx||'写')+(S.tx.endsWith('\n')?'​':'');
+ for(size=36;size>=20;size-=1){mir.style.fontSize=size*k+'px';mir.style.lineHeight=(size*1.62).toFixed(2)*k+'px';if(mir.offsetHeight<=h*k+1)break}
+ const full=size<20;if(full)size=20;tx.style.fontSize=mir.style.fontSize=size*k+'px';tx.style.lineHeight=mir.style.lineHeight=(size*1.62).toFixed(2)*k+'px';
+ return!full;
+}
+function ui(){
+ $('bg').src=src[S.n]||'';
+ [...$('tpl').children].forEach((b,i)=>{b.classList.toggle('on',i==S.n);b.setAttribute('aria-pressed',i==S.n)});
+ [...$('opt').children].forEach(b=>b.classList.toggle('on',S[b._k]==b._v));
+ lay();
+}
+tx.value=S.tx;let good=S.tx;
+
+const viewport=window.visualViewport;
+function keyboard(){
+ const on=document.activeElement===tx;
+ document.body.classList.toggle('typing',on);
+ const inset=on&&viewport?Math.max(0,innerHeight-viewport.height):0;
+ document.body.style.setProperty('--keyboard',inset+'px');
+ document.body.style.setProperty('--shift',(on&&viewport?viewport.offsetTop:0)+'px');
+ if(on&&inset>80){
+  const r=tx.getBoundingClientRect(),top=viewport.offsetTop+64,bottom=viewport.offsetTop+viewport.height-14;
+  if(r.bottom>bottom||r.top<top)window.scrollBy(0,r.top-top);
+ }
+}
+tx.addEventListener('focus',keyboard);tx.addEventListener('blur',keyboard);
+viewport?.addEventListener('resize',keyboard);
+viewport?.addEventListener('scroll',()=>{if(document.activeElement===tx)document.body.style.setProperty('--shift',viewport.offsetTop+'px')});
+tx.oncompositionend=()=>tx.oninput();
+tx.oninput=e=>{
+ if(e?.isComposing)return;
+ S.tx=tx.value;
+ if(lay())good=S.tx;
+ else{const at=Math.max(0,tx.selectionStart-(S.tx.length-good.length));S.tx=tx.value=good;tx.setSelectionRange(at,at);lay();note('写满啦')}
+ keep();
+};
+
+const TPL_NAMES=['圣诞树绿框 · Merry Christmas','拐杖糖粉框 · Merry Christmas','冬夜雪花蓝框 · Silent Night','双铃铛米金框 · Joyeux Noël'];
+for(let i=0;i<4;i++){
+ const b=document.createElement('button');b.type='button';b.setAttribute('aria-label',TPL_NAMES[i]);b.title=TPL_NAMES[i];
+ const m=document.createElement('img');m.alt='';b.append(m);
+ b.onclick=()=>{const p=S.n;S.n=i;ui();if(!lay()){note('这张地方小一点，字放不下');S.n=p;ui();return}keepNow()};
+ $('tpl').append(b);
+}
+for(const[k,v,t]of[['f','楷体','楷体'],['f','仿宋','仿宋'],['f','宋体','宋体'],['al','left','靠左'],['al','center','居中']]){
+ const b=document.createElement('button');b.type='button';b.textContent=t;b._k=k;b._v=v;
+ b.onclick=()=>{S[k]=v;ui();keepNow();document.fonts.load('30px '+F[S.f].split(',')[0],S.tx||'字').then(ui,()=>{})};
+ $('opt').append(b);
+}
+const ready=Promise.all([1,2,3,4].map(async n=>{
+ const t=(await(await fetch(`assets/cards/letters/${n}.svg`)).text()).replace('24 · 12 · 2026',D);
+ src[n-1]='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(t);
+ $('tpl').children[n-1].firstChild.src=src[n-1];
+})).then(ui);
+
+async function make(){
+ await ready;tx.blur();lay();const q=1.75,o=document.createElement('canvas');o.width=CW*q;o.height=1000*q;
+ const g=o.getContext('2d'),im=new Image();im.src=src[S.n];await im.decode();g.drawImage(im,0,0,o.width,o.height);
+ if(S.tx.trim()){
+  await Promise.race([document.fonts.load('30px '+F[S.f].split(',')[0],S.tx),new Promise(k=>setTimeout(k,3000))]);
+  lay();mir.textContent=S.tx;
+  const b=$('card').getBoundingClientRect(),k=o.width/b.width,cs=getComputedStyle(mir),r=document.createRange(),t=mir.firstChild;
+  g.font=parseFloat(cs.fontSize)*k+'px '+F[S.f];g.fillStyle=TPL[S.n][2];g.textBaseline='middle';
+  let i=0;for(const ch of t.data){r.setStart(t,i);r.setEnd(t,i+=ch.length);if(ch=='\n')continue;const c=r.getClientRects()[0];if(c)g.fillText(ch,(c.left-b.left)*k,((c.top+c.bottom)/2-b.top)*k)}
+ }
+ return o;
+}
+async function busy(b,t,fn){if(b.disabled)return;const o=b.textContent;b.disabled=true;b.textContent=t;try{await fn()}catch(e){note('没弄好，再点一次')}finally{b.disabled=false;b.textContent=o}}
+
+$('keep').onclick=()=>busy($('keep'),'保存中…',async()=>{
+ if(!S.tx.trim()){note('还没写字呢');tx.focus();return}
+ const im=await snowAlbum.png(await make(),'image/jpeg',.93);
+ const ex={t:'card',tpl:S.n+1,tx:S.tx,f:S.f,al:S.al,sz:size};
+ const id=EDIT?await snowAlbum.update(EDIT,im,ex):await snowAlbum.add('card',im,ex);
+ keepNow();
+ if(FROM==='wrap'){
+  await window.winterNav.go('our-tree.html?open=wrap&picked='+id,{skipTrail:true});
+  return;
+ }
+ if(EDIT){
+  window.winterNav.toast('修改已保存','回我的作品',()=>window.winterNav.go('our-tree.html?open=works'));
+ }else{
+  window.winterNav.toast('已存入我的作品','去包礼盒',()=>window.winterNav.go('our-tree.html?new='+id));
+ }
+});
+
+function closeOut(fromPop=false){
+ if($('out').hidden)return;
+ $('out').hidden=true;
+ window.winterNav.popLayer('letterOut',fromPop);
+}
+let blob;
+$('save').onclick=()=>busy($('save'),'出图中…',async()=>{
+ const c=await make();blob=await snowAlbum.png(c,'image/jpeg',.93);
+ if($('res').src)URL.revokeObjectURL($('res').src);$('res').src=URL.createObjectURL(blob);
+ $('out').hidden=false;
+ window.winterNav.pushLayer('letterOut',()=>closeOut(true));
+});
+$('back').onclick=()=>closeOut();
+$('share').onclick=async()=>{const f=new File([blob],'christmas-card.jpg',{type:'image/jpeg'});try{if(navigator.canShare?.({files:[f]})){await navigator.share({files:[f]});return}}catch(e){if(e.name=='AbortError')return}const a=document.createElement('a');a.href=$('res').src;a.download=f.name;a.click()};
+$('home').onclick=()=>{if(!S.tx||confirm('把这张上的字都擦掉？')){good=S.tx=tx.value='';lay();keepNow();tx.focus()}};
+$('goBack').onclick=()=>{
+ if(FROM==='wrap'){window.winterNav.go('our-tree.html?open=wrap');return}
+ if(FROM==='tree'){window.winterNav.go('our-tree.html');return}
+ if(EDIT){window.winterNav.go('our-tree.html?open=works');return}
+ window.winterNav.goBack('our-tree.html');
+};
+
+if(EDIT)snowAlbum.item(EDIT).then(x=>{if(!x)return;S.n=Math.max(0,(x.tpl||1)-1);S.f=F[x.f]?x.f:S.f;S.al=x.al||S.al;good=S.tx=tx.value=x.tx||'';ready.then(ui)});
+window.winterLeave=()=>keepNow();
+window.winterNav.onStepBack(()=>{
+ if(document.activeElement===tx){tx.blur();return true}
+ return false;
+});
+addEventListener('pointerdown',e=>{if(e.target!==tx&&document.activeElement===tx)tx.blur()},{passive:true});
+addEventListener('resize',lay);document.fonts.ready.then(lay);
+</script>
+</body>
+</html>
