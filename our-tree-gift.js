@@ -57,7 +57,7 @@ function stage(){
  #pack .b button.primary{background:#b4232f;color:#fff}
  .night #pack .b button{background:#22314b;color:#dce6f4}
  .night #pack .b button.primary{background:#b4232f;color:#fff}
- #pack .b:empty{pointer-events:none}`;document.head.append(st);
+ #pack .b:empty{pointer-events:none}#pack p:empty{display:none}`;document.head.append(st);
  R0=new T.WebGLRenderer({canvas:ui.firstChild,antialias:true,alpha:true});R0.shadowMap.enabled=true;R0.shadowMap.type=T.PCFSoftShadowMap;R0.toneMapping=T.ACESFilmicToneMapping;R0.toneMappingExposure=1.08;
  sc=new T.Scene();cam=new T.PerspectiveCamera(28,1,.1,40);
  const e=new T.Scene();e.background=new T.Color('#a9b9cd');for(const[c,i,x,y,z,w,h]of[['#ffffff',4,-5,6,4,4,4],['#dbe8ff',2,6,2,2,2,6],['#ffe2cf',1.6,3,1,-6,5,3]]){const o=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({color:new T.Color(c).multiplyScalar(i),side:2}));o.position.set(x,y,z);o.lookAt(0,0,0);e.add(o)}
@@ -65,7 +65,7 @@ function stage(){
  const l=new T.DirectionalLight('#fff7ef',2.3);l.position.set(-3,6.5,4.5);l.castShadow=true;l.shadow.mapSize.set(1024,1024);Object.assign(l.shadow.camera,{left:-3,right:3,top:4,bottom:-2});l.shadow.radius=6;l.shadow.normalBias=.03;sc.add(l,new T.HemisphereLight('#f1f5ff','#b2bccb',.9));
  const f=new T.Mesh(new T.PlaneGeometry(14,14),new T.ShadowMaterial({opacity:.2}));f.rotation.x=-Math.PI/2;f.receiveShadow=true;sc.add(f);
 }
-function fit(){const w=innerWidth,h=innerHeight,c=ui.firstChild;R0.setPixelRatio(Math.min(devicePixelRatio||1,1.6));R0.setSize(w,h);cam.aspect=w/h;const v=Math.tan(cam.fov*Math.PI/360),d=Math.max(5.0/2/v,2.7/2/v/cam.aspect);cam.position.set(0,2.0+d*.17,d);cam.lookAt(0,1.62,0);cam.updateProjectionMatrix();c.style.inset='0'}
+function fit(){const w=innerWidth,h=innerHeight,c=ui.firstChild;R0.setPixelRatio(Math.min(devicePixelRatio||1,3));R0.setSize(w,h);cam.aspect=w/h;const v=Math.tan(cam.fov*Math.PI/360),d=Math.max(5.0/2/v,2.7/2/v/cam.aspect);cam.position.set(0,2.0+d*.17,d);cam.lookAt(0,1.62,0);cam.updateProjectionMatrix();c.style.inset='0'}
 const say=(t='')=>{const p=ui.children[1];p.style.opacity=t?1:0;if(t)p.textContent=t};
 const btns=a=>{const b=ui.children[2];b.innerHTML='';for(const item of a){const[t,f,cls]=item;const x=document.createElement('button');x.type='button';x.textContent=t;if(cls)x.className=cls;x.onclick=f;b.append(x)}};
 
@@ -86,7 +86,7 @@ async function setup(id,override){
   const u=URL.createObjectURL(j);try{tex=await new T.TextureLoader().loadAsync(u)}catch{}setTimeout(()=>URL.revokeObjectURL(u),4000);
  }
  if(!tex){const k=document.createElement('canvas');k.width=600;k.height=798;const g=k.getContext('2d');g.fillStyle=m.a;g.fillRect(0,0,600,798);g.fillStyle='#fff';g.textAlign='center';g.font='italic 44px Georgia,serif';g.fillText(m.t1||'',300,400,540);g.font='22px Georgia,serif';g.fillText(m.t2||'',300,450);tex=new T.CanvasTexture(k)}
- tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=8;
+ tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=8;tex.minFilter=T.LinearFilter;tex.generateMipmaps=false;   // 卡片上有小字，缩小贴图会糊
  const card=new T.Mesh(new T.PlaneGeometry(...(q=>q>2.0/2.66?[2.0,2.0/q]:[2.66*q,2.66])(tex.image.width/tex.image.height)),new T.MeshBasicMaterial({map:tex,toneMapped:false,side:2,transparent:true,alphaTest:.03}));
  card.castShadow=true;card.customDepthMaterial=new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking,map:tex,alphaTest:.5});
  const box=makeBox(m);box.rotation.y=.42;sc.add(box,card);
